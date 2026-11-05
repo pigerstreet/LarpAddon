@@ -1144,7 +1144,7 @@ selected.
 The textures live in `assets/noammaddons/textures/gui/osu/<skin>/` - `default` (osu!'s legacy skin, CC BY-NC 4.0) and
 `rafis` (the "Rafis 2018-03-26 HDDT" skin) - with both credited in that directory's `CREDITS.txt`. `Osu! Skin` picks
 between them while the style is `Osu!`; a file a skin does not ship falls back to `default`, which is how the Rafis
-skin gets osu!'s `lighting` flash, while its 1x1 `hit300` hides the judgement, as that skin does in osu!.
+skin gets osu!'s `lighting` flash, and its 1x1 `hit300` (osu! hides the judgement with it) is replaced by the default's so the 300 always shows.
 `OsuSkin.kt` is a new file: it holds the skin table, the fallback and one quad helper, drawn through
 `GuiElementRenderState` with an explicit `FilterMode.LINEAR` sampler because the GUI pipeline samples a plain texture
 nearest-neighbour and a 256px circle in a 16px slot aliases badly. The upstream edit is small: the `Osu! Skin` setting,

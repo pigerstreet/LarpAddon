@@ -105,10 +105,15 @@ object OsuSkin {
         osuSprite(texture(skin, "lighting"), cx, cy, r * 4f, r * 4f, Color.WHITE.withAlpha(alpha))
     }
 
-    /** A judgement ("hit300", "hit100", "hit50", "hit0"), sized by its height; its own aspect is kept. A skin that ships a 1x1 file hides it, as osu does. */
+    /** A judgement ("hit300", "hit100", "hit50", "hit0"), sized by its height; its own aspect is kept. A skin's 1x1 "hidden" file is replaced by the default's. */
     fun GuiGraphicsExtractor.osuJudgement(skin: Int, name: String, cx: Float, cy: Float, height: Float, alpha: Int) {
-        val texture = texture(skin, name)
-        val textureView = view(texture)
+        var texture = texture(skin, name)
+        var textureView = view(texture)
+        // a skin hides a judgement with a 1x1 file (Rafis does for 300); the owner wants every judgement shown, so use the default's
+        if (textureView != null && textureView.getWidth(0) <= 1) {
+            texture = path(DEFAULT, name)
+            textureView = view(texture)
+        }
         val ratio = if (textureView == null || textureView.getHeight(0) <= 0) 1f
         else textureView.getWidth(0).toFloat() / textureView.getHeight(0)
         osuSprite(texture, cx, cy, height * ratio, height, Color.WHITE.withAlpha(alpha))
@@ -137,12 +142,12 @@ object OsuSkin {
         return if (v.getHeight(0) <= 0) 0f else height * v.getWidth(0) / v.getHeight(0)
     }
 
-    /** Cursor-trail stamp size: the skin's own trail-to-cursor proportion at a [cursor] wide cursor, floored so a tiny default dot still shows. */
+    /** Cursor-trail stamp size: the skin's own trail-to-cursor proportion at a [cursor] wide cursor, scaled down and floored so a tiny default dot still shows. */
     fun osuTrailSize(skin: Int, cursor: Float = 17f): Float {
-        val c = view(texture(skin, "cursor")) ?: return 5f
-        val t = view(texture(skin, "cursortrail")) ?: return 5f
-        if (c.getWidth(0) <= 0) return 5f
-        return maxOf(5f, cursor * t.getWidth(0) / c.getWidth(0))
+        val c = view(texture(skin, "cursor")) ?: return 3f
+        val t = view(texture(skin, "cursortrail")) ?: return 3f
+        if (c.getWidth(0) <= 0) return 3f
+        return maxOf(3f, 0.6f * cursor * t.getWidth(0) / c.getWidth(0))
     }
 
     /** osu!'s cursor, [size] across its full texture (the visible circle is a fraction of that, per skin). */
