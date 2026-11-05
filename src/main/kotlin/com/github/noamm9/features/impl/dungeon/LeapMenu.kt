@@ -43,6 +43,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     private val tintDeadPlayers by ToggleSetting("Tint Dead Players", true).showIf { customLeapMenu.value }
     private val highlightInCore by ToggleSetting("Highlight Players in core", true).withDescription("Hightlights teammates in green if they are inside core in F7/M7 S3").showIf { customLeapMenu.value }
     private val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
+    /// fork: Instant Open, see InstantLeap.
+    internal val instantOpen by ToggleSetting("Instant Open", true).withDescription("The leap menu opens the moment you right-click a leap, drawn from what's already known of your party, and can be clicked straight away; the leap you pick is clicked in the real menu the instant it arrives. Off: the menu opens when Hypixel sends it.").showIf { customLeapMenu.value }
 
     private val mapLeap by ToggleSetting("Map Leap", false).withDescription("Click a teammate on the dungeon map to leap to them.").showIf { customLeapMenu.value && DungeonMap.enabled && MapConfig.mapEnabled.value }
     private val mapLeapAfterBlood by ToggleSetting("After Blood Only", false).withDescription("Use the regular leap menu until the Blood opens, then switch to Map Leap.").showIf { customLeapMenu.value && mapLeap.value }
@@ -282,6 +284,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             queuedAt = now
         }
 
+        register<TickEvent.End> { InstantLeap.tick() }
+
         register<MainThreadPacketReceivedEvent.Post> { if (event.packet is ClientboundContainerClosePacket) clicked = false }
         register<PacketEvent.Sent> { if (event.packet is ServerboundContainerClosePacket) clicked = false }
     }
@@ -303,6 +307,12 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
     fun updateLeapMenu() {
         players.fill(null)
+
+        // fork: Instant Open's stand-in has no heads yet; the boxes are who the real menu will hold.
+        if (mc.gui.screen() is InstantLeap.Predicted) {
+            sortedTeammates().take(4).forEachIndexed { i, player -> players[i] = LeapMenuPlayer(- 1, player) }
+            return
+        }
 
         val loadedHeads = mutableMapOf<String, Int>()
         val menu = player.containerMenu
@@ -368,6 +378,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
         if (entry.player.isDead) return ChatUtils.modMessage("§3LeapMenu >> §c${entry.player.name} is dead!")
 
         USound.playButtonPress()
+        // fork: a pick on Instant Open's stand-in is held for the real menu, which closes itself after the click.
+        if (mc.gui.screen() is InstantLeap.Predicted) return InstantLeap.hold(entry.player.name)
         GuiUtils.clickSlot(entry.slotIndex, GuiUtils.ButtonType.LEFT)
         // fork: close at once in the legit jar too, same as the cheat jar; see FORK.md
         player.closeContainer()

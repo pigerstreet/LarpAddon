@@ -1,0 +1,121 @@
+package com.github.noamm9.features.impl.dungeon
+
+import com.github.noamm9.NoammAddons.mc
+import com.github.noamm9.mixin.IMinecraft
+import com.github.noamm9.utils.ChatUtils
+import com.github.noamm9.utils.containsOneOf
+import com.github.noamm9.utils.dungeons.DungeonListener
+import com.github.noamm9.utils.items.ItemUtils.skyblockId
+import com.mojang.blaze3d.platform.InputConstants
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.network.chat.Component
+import net.minecraft.world.inventory.ChestMenu
+import net.minecraft.world.inventory.ContainerInput
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.Items
+import net.minecraft.world.phys.HitResult
+
+/**
+ * fork: Leap Menu's Instant Open (ported from engineerClient's Leap Extras). A right click with a leap uses the item at the
+ * press (vanilla waits for the next tick, up to 50 ms) and opens a stand-in "Spirit Leap" chest with nothing in it
+ * ([Predicted]). The custom leap menu draws on it from the party it already knows ([LeapMenu.updateLeapMenu]), so a box
+ * can be picked at once. The pick is held and clicked in the real menu the moment its head arrives (MixinInstantLeapPackets);
+ * the real menu replaces the stand-in when it opens. No real menu in time: the stand-in closes. Closed by you before the real
+ * one came: the real one is closed when it does. Only with the custom Leap Menu on, in a dungeon.
+ */
+object InstantLeap {
+    /** The stand-in: its container id is one the server never uses, and clicks on its slots do nothing. */
+    class Predicted(menu: ChestMenu): ContainerScreen(menu, mc.player !!.inventory, Component.literal("Spirit Leap")) {
+        override fun slotClicked(slot: Slot, slotId: Int, buttonNum: Int, containerInput: ContainerInput) {}
+        override fun onClose() {
+            dismissed()
+            mc.gui.setScreen(null)
+        }
+    }
+
+    private var shownAt = 0L
+    private var queued: String? = null
+    private var queuedAt = 0L
+    private var dismissedAt = 0L
+
+    /** KeyMapping.click: true when this press opened the stand-in (the click is then used up here). */
+    @JvmStatic fun onPress(key: InputConstants.Key): Boolean {
+        if (! LeapMenu.instantOpen.value || ! LeapMenuApi.isOn()) return false
+        val player = mc.player ?: return false
+        if (key.name != mc.options.keyUse.saveString()) return false
+        if (mc.gui.screen() != null || mc.gui.overlay() != null || mc.gameMode == null) return false
+        if (DungeonListener.dungeonTeammatesNoSelf.isEmpty()) return false
+        if (! player.mainHandItem.skyblockId.containsOneOf("SPIRIT_LEAP", "INFINITE_SPIRIT_LEAP")) return false
+        // Clicking someone does something else with it.
+        if (mc.hitResult?.type == HitResult.Type.ENTITY || player.isUsingItem || player.isSpectator) return false
+        (mc as IMinecraft).`la$startUseItem`()
+        shownAt = System.currentTimeMillis(); queued = null; dismissedAt = 0
+        mc.gui.setScreen(Predicted(ChestMenu.sixRows(- 7, player.inventory)))
+        return true
+    }
+
+    /** A pick on the stand-in: held for the real menu. */
+    fun hold(name: String) {
+        queued = name; queuedAt = System.currentTimeMillis()
+        tryClick()
+    }
+
+    /** The server opened a menu. */
+    @JvmStatic fun onOpened() {
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
+        if (screen is Predicted || ! screen.title.string.lowercase().containsOneOf("spirit leap", "teleport to player")) return
+        if (dismissedAt != 0L && System.currentTimeMillis() - dismissedAt < GIVE_UP_MAX_MS) {
+            dismissedAt = 0
+            mc.player?.closeContainer()
+            return
+        }
+        shownAt = 0
+        tryClick()
+    }
+
+    /** A menu's items arrived: a held leap is clicked once its player's head is there. */
+    @JvmStatic fun onContents() {
+        if (queued != null) tryClick()
+    }
+
+    private fun tryClick() {
+        val name = queued ?: return
+        val player = mc.player ?: return
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
+        if (screen is Predicted || screen.menu !== player.containerMenu) return
+        val slots = screen.menu.slots
+        val slot = (0 until slots.size - 36).map { slots[it] }.firstOrNull {
+            it.item.`is`(Items.PLAYER_HEAD) && it.item.hoverName.string.substringAfter(' ').equals(name, true)
+        } ?: return
+        queued = null
+        mc.gameMode?.handleContainerInput(screen.menu.containerId, slot.index, 0, ContainerInput.PICKUP, player)
+        player.closeContainer()
+        ChatUtils.modMessage("Teleporting to $name.")
+    }
+
+    private fun dismissed() {
+        if (shownAt != 0L) dismissedAt = System.currentTimeMillis()
+        shownAt = 0; queued = null
+    }
+
+    /** How long the stand-in waits for the real menu: three of your pings and a bit, 0.8 to 3 s. */
+    private fun giveUpMs(): Long {
+        val ping = mc.player?.let { p -> mc.connection?.getPlayerInfo(p.uuid)?.latency } ?: 200
+        return (ping * 3L + 300).coerceIn(GIVE_UP_MIN_MS, GIVE_UP_MAX_MS)
+    }
+
+    fun tick() {
+        val now = System.currentTimeMillis()
+        if (shownAt != 0L && mc.gui.screen() is Predicted && now - shownAt > giveUpMs()) {
+            shownAt = 0; queued = null
+            mc.gui.setScreen(null)
+            ChatUtils.modMessage("The leap menu didn't open.")
+        }
+        if (queued != null && now - queuedAt > GIVE_UP_MAX_MS) queued = null
+        if (dismissedAt != 0L && now - dismissedAt > GIVE_UP_MAX_MS) dismissedAt = 0
+    }
+
+    private const val GIVE_UP_MIN_MS = 800L
+    private const val GIVE_UP_MAX_MS = 3000L
+}
