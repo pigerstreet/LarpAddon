@@ -25,16 +25,31 @@ import kotlin.math.roundToInt
 object PartyHelper: Feature("Party commands and reformatting."), ICommandProvider {
     private val partyCommands by ToggleSetting("Party Commands", true).section("Party Commands")
     private val partyLeaderCheck by ToggleSetting("Leader Only", false).showIf { partyCommands.value }
-    private val commands by MultiCheckboxSetting("Enabled Commands", mutableMapOf(
-        "!w" to true, "!f" to true, "!m" to true, "!inv" to true,
-        "!kick" to true, "!dt" to true, "!ping" to true, "!tps" to true, "!fps" to true,
-        "!pt" to true, "!ai" to true, "!coords" to true, "!gay" to true
-    )).showIf { partyCommands.value }
+    private val commands by MultiCheckboxSetting(
+        "Enabled Commands", mutableMapOf(
+            "!w" to true,
+            "!f" to true,
+            "!m" to true,
+            "!inv" to true,
+            "!kick" to true,
+            "!dt" to true,
+            "!ping" to true,
+            "!tps" to true,
+            "!fps" to true,
+            "!pt" to true,
+            "!ai" to true,
+            "!reinv" to true,
+            "!coords" to true,
+            "!gay" to true
+        )
+    ).showIf { partyCommands.value }
 
     private val partyAddons by ToggleSetting("Reformat Party List", true).section("Party Addons")
 
     private val playerBlacklist = PogObject("party_command_blacklist", mutableSetOf<String>())
     val downtimeList = mutableMapOf<String, String>()
+    private val pendingReinvites = mutableMapOf<String, String>()
+    private val formerMembers = mutableSetOf<String>()
     private var awaitingDelimiter = 0
     /// fork: when the /pl was sent, the delimiter held back, and whether the list's header has come. Any other boxed
     /// message (a refused kick, "Sinoro has been removed") landing while the reply was awaited used to be taken for the
@@ -48,7 +63,7 @@ object PartyHelper: Feature("Party commands and reformatting."), ICommandProvide
 
     private val partyStartPattern = Regex("^Party Members \\((\\d+)\\)$")
     private val partyCommandRegex = Regex("^Party > (?:\\[[^]]+] )?([^:]+): ([!?.\\-@#`/])(.+)$")
-
+    private val reinviteDmRegex = Regex("^From (?:\\[[^]]+] )?(\\w{1,16}): [!?.\\-@#`/]reinv(?:ite)?$", RegexOption.IGNORE_CASE)
     override fun CommandBuilder.command() {
         setName(*NaCommand.names)
         listOf("partycommandsblacklist", "pcbl").forEach { name ->
@@ -117,12 +132,35 @@ object PartyHelper: Feature("Party commands and reformatting."), ICommandProvide
                 handlePartyCommand(name, cmd, args)
                 return@register
             }
+
+            if (partyCommands.value && commands["!reinv"]) reinviteDmRegex.find(event.unformattedText)?.let {
+                val sender = it.groupValues[1]
+                if (isBlacklisted(sender)) return@let
+                if (sender.lowercase() !in formerMembers) return@let
+                if (PartyUtils.isMember(sender)) return@let
+                if (PartyUtils.isInParty && ! PartyUtils.canInvite()) return@let
+                if (PartyUtils.isInParty && partyLeaderCheck.value && ! isLeader()) return@let
+
+                ChatUtils.sendCommand("p invite $sender")
+            }
         }
 
         register<PrintMessageEvent> {
             if (partyAddons.value && awaitingDelimiter > 0) {
                 handlePartyListParsing(event)
             }
+        }
+
+        register<PartyEvent.MemberLeft> {
+            if (event.cause != PartyEvent.LeaveCause.LEFT) return@register
+            formerMembers.add(event.name.lowercase())
+            pendingReinvites.remove(event.name.lowercase())?.let { ChatUtils.sendCommand("p invite $it") }
+        }
+
+        register<PartyEvent.Left> {
+            formerMembers.addAll(event.members.map { it.lowercase() })
+            pendingReinvites.values.forEach { ChatUtils.sendCommand("p invite $it") }
+            pendingReinvites.clear()
         }
 
         register<DungeonEvent.RunEndedEvent> {
@@ -187,6 +225,12 @@ object PartyHelper: Feature("Party commands and reformatting."), ICommandProvide
 
             commands["!inv"] && cmd.equalsOneOf("inv", "kidnap", "invite") -> {
                 args.firstOrNull()?.let { runCommand("p invite $it", true) }
+            }
+
+            commands["!reinv"] && cmd.equalsOneOf("reinv", "reinvite") -> {
+                if (sender.equals(mc.user.name, true) || ! PartyUtils.canInvite()) return
+                if (partyLeaderCheck.value && ! isLeader()) return
+                pendingReinvites[sender.lowercase()] = sender
             }
 
             commands["!gay"] && cmd == "gay" -> {
