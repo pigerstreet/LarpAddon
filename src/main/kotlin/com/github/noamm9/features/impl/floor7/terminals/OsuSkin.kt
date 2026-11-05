@@ -35,16 +35,21 @@ object OsuSkin {
     private const val DIR = "textures/gui/osu"
 
     private val linear by lazy { RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR) }
-    private val paths = HashMap<String, Identifier>()
+    private val skinDirs = names.map { it.lowercase() }
+    private val paths = Array(names.size) { HashMap<String, Identifier>() }
+    private val digitIds = Array(names.size) { HashMap<String, Array<Identifier?>>() }
+    private val widths = FloatArray(32)
 
-    private fun skinDir(skin: Int) = names.getOrElse(skin) { names.first() }.lowercase()
+    private fun skinIdx(skin: Int) = if (skin in names.indices) skin else 0
+
+    private fun skinDir(skin: Int) = skinDirs[skinIdx(skin)]
 
     private fun path(skin: String, name: String) = Identifier.fromNamespaceAndPath(NoammAddons.MOD_ID, "$DIR/$skin/$name.png")
 
     /** The skin's own file when it ships one, else the default's. Cached: the answer cannot change while the game runs. */
     private fun texture(skin: Int, name: String): Identifier {
         val dir = skinDir(skin)
-        return paths.getOrPut("$dir/$name") {
+        return paths[skinIdx(skin)].getOrPut(name) {
             val specific = path(dir, name)
             if (dir == DEFAULT || mc.resourceManager.getResourceStack(specific).isEmpty()) path(DEFAULT, name) else specific
         }
@@ -52,12 +57,12 @@ object OsuSkin {
 
     private val OUTLINE_DIRS = floatArrayOf(-1f, 0f, 1f, 0f, 0f, -1f, 0f, 1f, -0.7f, -0.7f, 0.7f, -0.7f, -0.7f, 0.7f, 0.7f, 0.7f)
 
-    private val shipped = HashMap<String, Boolean>()
+    private val shipped = Array(names.size) { HashMap<String, Boolean>() }
 
     /** True when the skin has its own [name] (the default skin always does). Used where falling back would be wrong, e.g. a skin with no cursor centre. */
     private fun ships(skin: Int, name: String): Boolean {
         val dir = skinDir(skin)
-        return shipped.getOrPut("$dir/$name") { dir == DEFAULT || mc.resourceManager.getResourceStack(path(dir, name)).isNotEmpty() }
+        return shipped[skinIdx(skin)].getOrPut(name) { dir == DEFAULT || mc.resourceManager.getResourceStack(path(dir, name)).isNotEmpty() }
     }
 
     private fun view(texture: Identifier): GpuTextureView? = mc.textureManager.getTexture(texture).getTextureView()
@@ -113,7 +118,7 @@ object OsuSkin {
         var textureView = view(texture)
         // a skin hides a judgement with a 1x1 file (Rafis does for 300); the owner wants every judgement shown, so use the default's
         if (textureView != null && textureView.getWidth(0) <= 1) {
-            texture = path(DEFAULT, name)
+            texture = texture(0, name)
             textureView = view(texture)
         }
         val ratio = if (textureView == null || textureView.getHeight(0) <= 0) 1f
@@ -126,22 +131,31 @@ object OsuSkin {
      * [outline] is the black outline thickness in GUI units (0 = none). [align] is 0 = text starts at [x], 0.5 = centred on it, 1 = text ends at it. Characters the skin has no sprite for are skipped.
      */
     fun GuiGraphicsExtractor.osuDigits(skin: Int, prefix: String, text: String, x: Float, cy: Float, height: Float, align: Float, outline: Float = 0f) {
+        if (text.length > widths.size) return
         var total = 0f
-        for (c in text) total += digitWidth(skin, prefix, c, height)
+        for (i in text.indices) {
+            widths[i] = digitWidth(skin, prefix, text[i], height)
+            total += widths[i]
+        }
         var cx = x - total * align
-        for (c in text) {
-            val w = digitWidth(skin, prefix, c, height)
+        for (i in text.indices) {
+            val w = widths[i]
             if (w > 0f) {
-                val tex = digit(skin, prefix, c)
+                val tex = digit(skin, prefix, text[i])
                 // black copies on the eight surrounding offsets make the outline; the digit sprites are plain white
-                if (outline > 0f) for (i in OUTLINE_DIRS.indices step 2) osuSprite(tex, cx + w / 2f + OUTLINE_DIRS[i] * outline, cy + OUTLINE_DIRS[i + 1] * outline, w, height, Color.BLACK)
+                if (outline > 0f) for (d in OUTLINE_DIRS.indices step 2) osuSprite(tex, cx + w / 2f + OUTLINE_DIRS[d] * outline, cy + OUTLINE_DIRS[d + 1] * outline, w, height, Color.BLACK)
                 osuSprite(tex, cx + w / 2f, cy, w, height, Color.WHITE)
             }
             cx += w
         }
     }
 
-    private fun digit(skin: Int, prefix: String, c: Char) = texture(skin, "$prefix-$c")
+    /** Cached per skin and prefix: indices 0-9 are the digits, 10 is "x". Only called for characters digitWidth accepted. */
+    private fun digit(skin: Int, prefix: String, c: Char): Identifier {
+        val cache = digitIds[skinIdx(skin)].getOrPut(prefix) { arrayOfNulls(11) }
+        val i = if (c == 'x') 10 else c - '0'
+        return cache[i] ?: texture(skin, "$prefix-$c").also { cache[i] = it }
+    }
 
     private fun digitWidth(skin: Int, prefix: String, c: Char, height: Float): Float {
         if (! (c in '0'..'9' || c == 'x')) return 0f

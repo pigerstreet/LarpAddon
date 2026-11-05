@@ -511,10 +511,12 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     /// packet event never reached this handler) was silent. It now also plays on the click itself; the packet path skips a
     /// click this already covered, and still covers clicks that never went through hoveredClick (AutoTerminal).
     private var osuSoundAt = 0L
+    private var osuSoundPending = false
 
     private fun playOsuHitsound() {
         if (! soundsEnabled.value || ! osuHitsound.value) return
         osuSoundAt = System.currentTimeMillis()
+        osuSoundPending = true
         mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
     }
 
@@ -522,7 +524,11 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         if (! soundsEnabled.value) return
         // mc.execute like the Click Sound's own path: PacketEvent.Sent is not guaranteed to be on the client thread
         if (slotStyle.value == 3 && osuHitsound.value) {
-            if (System.currentTimeMillis() - osuSoundAt < 150L) return
+            // one packet per click already sounded; a pending flag older than 500 ms belongs to a click that sent none
+            if (osuSoundPending) {
+                osuSoundPending = false
+                if (System.currentTimeMillis() - osuSoundAt < 500L) return
+            }
             mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
         }
         else clickSound.invoke()
@@ -530,22 +536,29 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     fun Terminal.hoveredClick(): TerminalClick? {
         val slot = hoveredSlot ?: return null
-        return getClickForSlot(slot)?.also {
-            predict(it)
-            // fork: osu! feedback fires on the click itself; Melody's hover index is a button, not a grid slot
-            if (slotStyle.value == 3) {
-                noteOsuHit(if (this is MelodyTerminal) (hoveredButton ?: slot) * 9 + gridSize.first - 1 else slot)
-                playOsuHitsound()
-            }
+        return getClickForSlot(slot)?.also { predict(it) }
+    }
+
+    /// fork: osu! feedback fires on the click itself, after the first-click delay has let it through (the real path and the sim
+    /// both call this). A click off the solution is a miss; Melody's hover index is a button, not a grid slot, and its button
+    /// only counts when the indicator is on the column.
+    fun Terminal.osuClick(click: TerminalClick?) {
+        if (slotStyle.value != 3) return
+        if (this is MelodyTerminal) {
+            val button = hoveredButton ?: return
+            val gridSlot = button * 9 + gridSize.first - 1
+            if (click != null && button == buttonRow && current == correct) noteOsuHit(gridSlot) else noteOsuMiss(gridSlot)
         }
+        else if (click != null) noteOsuHit(click.slotId)
+        else hoveredSlot?.let { noteOsuMiss(it) }
+        if (click != null) playOsuHitsound()
     }
 
     private fun Terminal.click() {
         if (TerminalListener.checkFcDelay()) return
         val click = hoveredClick()
-        if (click != null) click.send()
-        // fork: a click inside the grid that is not a solution slot is a miss (the osu! combo breaks; nothing is sent either way)
-        else if (slotStyle.value == 3) hoveredSlot?.let { slot -> (if (this is MelodyTerminal) hoveredButton?.let { it * 9 + gridSize.first - 1 } else slot)?.let { noteOsuMiss(it) } }
+        click?.send()
+        osuClick(click)
     }
 
     fun Terminal.enabled() = when (this) {

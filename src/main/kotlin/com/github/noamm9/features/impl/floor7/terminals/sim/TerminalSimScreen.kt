@@ -68,8 +68,9 @@ class TerminalSimScreen(private val sim: SimTerminal): Screen(Component.literal(
     override fun isPauseScreen() = false
 
     private fun click() {
-        val click = with(TerminalSolver) { terminal.hoveredClick() } ?: return
-        click(click)
+        val click = with(TerminalSolver) { terminal.hoveredClick() }
+        if (! isFirstClickDelay()) with(TerminalSolver) { terminal.osuClick(click) }
+        if (click != null) click(click)
     }
 
     fun click(click: TerminalClick) {
