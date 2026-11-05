@@ -434,13 +434,6 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + abs(current - correct) * 3f, Color.WHITE.withAlpha(200))
             }
         }
-        else if (handler is NumberTerminal) {
-            handler.solution.firstOrNull()?.let {
-                val (x, y) = slotPos(it.slotId)
-                val t = (now % 600L) / 600f
-                ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f * (1f + 1.6f * (1f - t)), Color.WHITE.withAlpha((80 + 175 * t).toInt()))
-            }
-        }
 
         // a click is the hit: osu!'s flash and judgement on the slot that was clicked
         for (i in osuHitSlot.indices) {
