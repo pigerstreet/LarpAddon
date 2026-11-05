@@ -50,6 +50,8 @@ object OsuSkin {
         }
     }
 
+    private val OUTLINE_DIRS = floatArrayOf(-1f, 0f, 1f, 0f, 0f, -1f, 0f, 1f, -0.7f, -0.7f, 0.7f, -0.7f, -0.7f, 0.7f, 0.7f, 0.7f)
+
     private val shipped = HashMap<String, Boolean>()
 
     /** True when the skin has its own [name] (the default skin always does). Used where falling back would be wrong, e.g. a skin with no cursor centre. */
@@ -121,15 +123,20 @@ object OsuSkin {
 
     /**
      * [text] drawn with the skin's digit sprites ("<prefix>-0".."<prefix>-9", "<prefix>-x"), [height] tall.
-     * [align] is 0 = text starts at [x], 0.5 = centred on it, 1 = text ends at it. Characters the skin has no sprite for are skipped.
+     * [outline] is the black outline thickness in GUI units (0 = none). [align] is 0 = text starts at [x], 0.5 = centred on it, 1 = text ends at it. Characters the skin has no sprite for are skipped.
      */
-    fun GuiGraphicsExtractor.osuDigits(skin: Int, prefix: String, text: String, x: Float, cy: Float, height: Float, align: Float) {
+    fun GuiGraphicsExtractor.osuDigits(skin: Int, prefix: String, text: String, x: Float, cy: Float, height: Float, align: Float, outline: Float = 0f) {
         var total = 0f
         for (c in text) total += digitWidth(skin, prefix, c, height)
         var cx = x - total * align
         for (c in text) {
             val w = digitWidth(skin, prefix, c, height)
-            if (w > 0f) osuSprite(digit(skin, prefix, c), cx + w / 2f, cy, w, height, Color.WHITE)
+            if (w > 0f) {
+                val tex = digit(skin, prefix, c)
+                // black copies on the eight surrounding offsets make the outline; the digit sprites are plain white
+                if (outline > 0f) for (i in OUTLINE_DIRS.indices step 2) osuSprite(tex, cx + w / 2f + OUTLINE_DIRS[i] * outline, cy + OUTLINE_DIRS[i + 1] * outline, w, height, Color.BLACK)
+                osuSprite(tex, cx + w / 2f, cy, w, height, Color.WHITE)
+            }
             cx += w
         }
     }

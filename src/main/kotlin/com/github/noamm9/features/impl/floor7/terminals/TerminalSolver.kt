@@ -452,8 +452,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
 
         // combo bottom left, score bottom right (the title sits above the grid)
-        ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f)
-        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f, 0f)
+        ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f, 0.8f)
+        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f, 0f, 0.8f)
 
         // stamp the trail along the path since last frame so a fast move leaves a line, not dots; a jump (cursor centred) does not
         if (osuTrailHasLast) {
