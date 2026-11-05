@@ -137,13 +137,14 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private var osuCombo = 0
     private var osuLastHitAt = 0L
     private var osuComboHitAt = 0L
-    // Melody's approach ring: the indicator only moves a whole column per server update, so the ring glides toward that
-    // distance at the measured step speed instead of jumping
+    // Melody's approach ring: the indicator only moves a whole column per server update, so the ring is drawn where the
+    // indicator is about to be: from the column it is on toward the next one (the direction it last moved), at the
+    // measured step speed. It lands on the button exactly when the indicator reaches the right column, not a step later.
     private var osuRingDist = 0f
     private var osuRingRow = -1
     private var osuRingLastCur = -1
+    private var osuRingDir = 0
     private var osuRingChangeAt = 0L
-    private var osuRingFrameAt = 0L
     private var osuRingStepMs = 250f
     private var osuScoreText = "00000000"
     private var osuComboText = "0x"
@@ -400,7 +401,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuRingRow = -1
         osuRingLastCur = -1
         osuRingChangeAt = 0L
-        osuRingFrameAt = 0L
+        osuRingDir = 0
         osuScoreText = "00000000"
         osuComboText = "0x"
     }
@@ -450,20 +451,24 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             // the ring closes onto the button as the indicator reaches the right column
             if (correct != null && current != null && row != null) {
                 val (x, y) = slotPos(handler.gridSize.first - 1 + row * 9)
-                val target = abs(current - correct).toFloat()
-                if (current != osuRingLastCur) {
-                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
+                // a new button row: the indicator restarts, so nothing is known about its direction yet
+                if (row != osuRingRow) {
+                    osuRingDir = 0
                     osuRingLastCur = current
                     osuRingChangeAt = now
                 }
-                // first frame, or a new button row (the indicator restarts): snap; otherwise glide at one column per step
-                if (osuRingFrameAt == 0L || row != osuRingRow) osuRingDist = target
-                else {
-                    val move = (now - osuRingFrameAt).coerceAtMost(100L) / osuRingStepMs
-                    osuRingDist = if (osuRingDist < target) minOf(target, osuRingDist + move) else maxOf(target, osuRingDist - move)
+                if (current != osuRingLastCur) {
+                    val sameRow = row == osuRingRow
+                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L && sameRow) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
+                    osuRingDir = if (osuRingLastCur != - 1 && sameRow) (current - osuRingLastCur).coerceIn(- 1, 1) else 0
+                    osuRingLastCur = current
+                    osuRingChangeAt = now
                 }
+                // shortcut: the next column is guessed from the last move; the first step of a row and the ends of the row hold still
+                val frac = ((now - osuRingChangeAt) / osuRingStepMs).coerceIn(0f, 1f)
+                val pos = if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) current + osuRingDir * frac else current.toFloat()
+                osuRingDist = abs(pos - correct)
                 osuRingRow = row
-                osuRingFrameAt = now
                 ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha(200))
             }
         }
