@@ -154,7 +154,8 @@ object OsuSkin {
     private fun digit(skin: Int, prefix: String, c: Char): Identifier {
         val cache = digitIds[skinIdx(skin)].getOrPut(prefix) { arrayOfNulls(11) }
         val i = if (c == 'x') 10 else c - '0'
-        return cache[i] ?: texture(skin, "$prefix-$c").also { cache[i] = it }
+        // Rafis ships a fully transparent score-x (it hides the "x"), so the "x" always comes from the default skin
+        return cache[i] ?: texture(if (c == 'x') 0 else skin, "$prefix-$c").also { cache[i] = it }
     }
 
     private fun digitWidth(skin: Int, prefix: String, c: Char, height: Float): Float {

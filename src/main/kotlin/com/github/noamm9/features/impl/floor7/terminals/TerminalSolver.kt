@@ -115,6 +115,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private const val OSU_HITS = 8
     private const val OSU_300_MS = 400L
     private const val OSU_100_MS = 800L
+    private const val OSU_COMBO_POP_MS = 220L
     private const val OSU_TRAIL = 48
     private const val OSU_TRAIL_MS = 260L
     private const val OSU_TRAIL_STEP = 1.2f
@@ -132,6 +133,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private var osuScore = 0
     private var osuCombo = 0
     private var osuLastHitAt = 0L
+    private var osuComboHitAt = 0L
     private var osuScoreText = "00000000"
     private var osuComboText = "0x"
     private val osuJudgements = arrayOf("hit0", "hit50", "hit100", "hit300")
@@ -383,6 +385,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuScore = 0
         osuCombo = 0
         osuLastHitAt = 0L
+        osuComboHitAt = 0L
         osuScoreText = "00000000"
         osuComboText = "0x"
     }
@@ -410,6 +413,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuScoreText = osuScore.toString().padStart(8, '0')
         setOsuCombo(osuCombo + 1)
         osuLastHitAt = now
+        osuComboHitAt = now
         pushOsuJudgement(gridSlot, kind, now)
     }
 
@@ -453,7 +457,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
         // combo bottom left, score bottom right (the title sits above the grid)
         ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f, 0.8f)
-        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f, 0f, 0.8f)
+        // the combo pops on every hit: up fast, then back down, like osu!'s combo counter
+        val pop = (now - osuComboHitAt) / OSU_COMBO_POP_MS.toFloat()
+        val comboScale = if (osuComboHitAt == 0L || pop >= 1f) 1f else 1f + 0.45f * (if (pop < 0.2f) pop / 0.2f else 1f - (pop - 0.2f) / 0.8f)
+        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f * comboScale, 0f, 0.8f)
 
         // stamp the trail along the path since last frame so a fast move leaves a line, not dots; a jump (cursor centred) does not
         if (osuTrailHasLast) {
