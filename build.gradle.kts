@@ -92,8 +92,13 @@ dependencies {
 }
 
 afterEvaluate {
+    val fabricKotlinModules = configurations.detachedConfiguration(
+        dependencies.create("net.fabricmc:fabric-language-kotlin:$fabric_kotlin_version")
+    ).resolvedConfiguration.resolvedArtifacts.map { it.moduleVersion.id.module }.toSet()
+
     bundled.resolvedConfiguration.resolvedArtifacts.forEach { artifact ->
         artifact.moduleVersion.id.let { id ->
+            if (id.module in fabricKotlinModules) return@forEach
             val include = dependencies.add("include", "${id.group}:${id.name}:${id.version}") as ModuleDependency
             if ("${id.group}:${id.name}" == "me.owdding:item-data-fixer") {
                 include.capabilities { requireCapability(datafixerCapability) }

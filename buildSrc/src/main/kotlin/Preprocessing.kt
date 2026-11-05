@@ -134,6 +134,7 @@ fun Project.registerPreprocessTask(variantName: String): TaskProvider<Task> {
         val outRoot = layout.buildDirectory.dir("preprocessed/$variantName")
         val resourcesOut = layout.buildDirectory.dir("preprocessed/$variantName/resources")
 
+        inputs.properties(loadGradleProperties())
         inputs.dir("src/main/kotlin")
         inputs.dir("src/main/java")
         inputs.file("src/main/resources/fabric.mod.json5")
@@ -153,6 +154,7 @@ fun Project.registerPreprocessMainTask(): TaskProvider<Task> {
     return tasks.register("preprocessMain") {
         val outRoot = layout.buildDirectory.dir("preprocessed/main")
 
+        inputs.properties(loadGradleProperties())
         inputs.dir("src/main/kotlin")
         inputs.dir("src/main/java")
         outputs.dir(outRoot)
