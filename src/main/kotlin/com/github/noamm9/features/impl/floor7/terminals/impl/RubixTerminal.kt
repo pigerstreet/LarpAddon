@@ -67,7 +67,8 @@ object RubixTerminal: Terminal() {
     }
 
     override fun renderSlot(ctx: GuiGraphicsExtractor, x: Number, y: Number, index: Int, click: TerminalClick, baseColor: Color) {
-        val color = if (click.btn > 0) TerminalSolver.positiveColor.value else TerminalSolver.negativeColor.value
+        // fork: the Osu! style always rings a negative circle in red, whatever Rubix: Negative is set to
+        val color = if (click.btn > 0) TerminalSolver.positiveColor.value else if (TerminalSolver.osuStyle) Color(205, 0, 0, 255) else TerminalSolver.negativeColor.value
         TerminalSolver.drawSlot(ctx, x, y, color)
         TerminalSolver.drawCenteredText(ctx, "${click.btn}", x, y)
     }
