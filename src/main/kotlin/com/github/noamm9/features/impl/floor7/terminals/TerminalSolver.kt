@@ -402,6 +402,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuRingLastCur = -1
         osuRingChangeAt = 0L
         osuRingDir = 0
+        osuMelodyHitRow = -1
         osuScoreText = "00000000"
         osuComboText = "0x"
     }
@@ -459,7 +460,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 }
                 if (current != osuRingLastCur) {
                     val sameRow = row == osuRingRow
-                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L && sameRow) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
+                    // osuRingDir == 0 is the first move of a row: it is timed from when the row was drawn, not from a move
+                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L && sameRow && osuRingDir != 0) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
                     osuRingDir = if (osuRingLastCur != - 1 && sameRow) (current - osuRingLastCur).coerceIn(- 1, 1) else 0
                     osuRingLastCur = current
                     osuRingChangeAt = now
@@ -562,6 +564,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     /// click this already covered, and still covers clicks that never went through hoveredClick (AutoTerminal).
     private var osuSoundAt = 0L
     private var osuSoundPending = false
+    private var osuMelodyHitRow = -1
 
     private fun playOsuHitsound() {
         if (! soundsEnabled.value || ! osuHitsound.value) return
@@ -597,7 +600,13 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         if (this is MelodyTerminal) {
             val button = hoveredButton ?: return
             val gridSlot = button * 9 + gridSize.first - 1
-            if (click != null && button == buttonRow && current == correct) noteOsuHit(gridSlot) else noteOsuMiss(gridSlot)
+            // buttonRow only advances on the server's slot update, so a second click in the round trip would score the same press twice
+            if (click != null && button == buttonRow && current == correct) {
+                if (osuMelodyHitRow == button) return
+                osuMelodyHitRow = button
+                noteOsuHit(gridSlot)
+            }
+            else noteOsuMiss(gridSlot)
         }
         else if (click != null) noteOsuHit(click.slotId)
         else hoveredSlot?.let { noteOsuMiss(it) }
@@ -607,8 +616,9 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private fun Terminal.click() {
         if (TerminalListener.checkFcDelay()) return
         val click = hoveredClick()
-        click?.send()
+        // osuClick first: it arms osuSoundPending, so the packet's own click sound (PacketEvent.Sent fires inside send) skips its duplicate
         osuClick(click)
+        click?.send()
     }
 
     fun Terminal.enabled() = when (this) {
