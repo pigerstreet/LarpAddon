@@ -9,6 +9,7 @@ import com.github.noamm9.features.Feature
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuApproach
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuCursor
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuDigits
+import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuDigitsWidth
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuHitCircle
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuJudgement
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuLighting
@@ -525,8 +526,17 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     fun drawCenteredText(ctx: GuiGraphicsExtractor, text: String, slotX: Number, slotY: Number) {
         val centerX = slotX.toFloat() + 8f
         // fork: osu! prints the number inside the circle in the skin's own digits
-        if (slotStyle.value == 3 && text.isNotEmpty() && text.all { it in '0'..'9' }) {
-            ctx.osuDigits(osuSkin.value, "default", text, centerX, slotY.toFloat() + 8f, 6.5f, 0.5f)
+        // skins have no minus sprite, so a negative (Rubix) gets a drawn bar in front of the skin's digits instead of the font
+        val negative = text.startsWith("-")
+        val body = if (negative) text.substring(1) else text
+        if (slotStyle.value == 3 && body.isNotEmpty() && body.all { it in '0'..'9' }) {
+            val cy = slotY.toFloat() + 8f
+            val bar = if (negative) 3.4f else 0f
+            if (negative) {
+                val left = centerX - (osuDigitsWidth(osuSkin.value, "default", body, 6.5f) + bar) / 2f
+                ctx.drawRect(left, cy - 0.5f, 2.6f, 1f, Color.WHITE)
+            }
+            ctx.osuDigits(osuSkin.value, "default", body, centerX + bar / 2f, cy, 6.5f, 0.5f)
             return
         }
         val centerY = slotY.toFloat() + 8f - UGraphics.getFontHeight() / 2

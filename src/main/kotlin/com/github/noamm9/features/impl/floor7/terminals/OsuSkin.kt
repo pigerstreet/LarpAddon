@@ -150,6 +150,13 @@ object OsuSkin {
         }
     }
 
+    /** Width [text] takes in [osuDigits] at [height]. */
+    fun osuDigitsWidth(skin: Int, prefix: String, text: String, height: Float): Float {
+        var total = 0f
+        for (c in text) total += digitWidth(skin, prefix, c, height)
+        return total
+    }
+
     /** Cached per skin and prefix: indices 0-9 are the digits, 10 is "x". Only called for characters digitWidth accepted. */
     private fun digit(skin: Int, prefix: String, c: Char): Identifier {
         val cache = digitIds[skinIdx(skin)].getOrPut(prefix) { arrayOfNulls(11) }
