@@ -28,3 +28,7 @@ rafis/ - the "Rafis 2018-03-26 HDDT" skin
 "osu!" and "ppy" are trademarks of ppy Pty Ltd; the names are used here only to credit the source.
 The hit sound in ../../../sounds/osu_hit.ogg comes from osu-resources as well and is covered by
 ../../../sounds/CREDITS.txt.
+
+Second pass (2026-11-05): default/ also carries default-0..9, score-0..9, score-x, hit100, hit50, hit0 and cursormiddle,
+byte-identical to osu-resources at the commit above (@2x suffix dropped). rafis/ also carries default-0..9, score-0..9,
+score-x, hit100, hit50 and hit0 from the same archive, byte-identical.

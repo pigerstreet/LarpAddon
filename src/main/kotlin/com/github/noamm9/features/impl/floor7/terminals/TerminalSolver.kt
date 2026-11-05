@@ -8,10 +8,12 @@ import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuApproach
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuCursor
+import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuDigits
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuHitCircle
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuJudgement
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuLighting
 import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuTrail
+import com.github.noamm9.features.impl.floor7.terminals.OsuSkin.osuTrailSize
 import com.github.noamm9.features.impl.floor7.terminals.impl.*
 import com.github.noamm9.features.impl.floor7.terminals.sim.*
 import com.github.noamm9.init.types.ICommandProvider
@@ -43,6 +45,7 @@ import net.minecraft.sounds.SoundEvents
 import org.lwjgl.glfw.GLFW
 import java.awt.Color
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICustomMenu, ICommandProvider {
     val fcDelay by SliderSetting("FC delay, (In server ticks)", 7, 0, 8, 1).hideIf { true }
@@ -74,6 +77,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val slotStyle by DropdownSetting("Slot Style", 0, listOf("Rect", "Bordered-Rect", "Button", "Osu!"))
     /// fork: which osu! skin the Osu! slot style draws; its assets live in textures/gui/osu/<skin>/
     private val osuSkin by DropdownSetting("Osu! Skin", 0, OsuSkin.names).showIf { slotStyle.value == 3 }
+    /// fork: osu! tints a hit circle with the combo colour; off draws the skin's own (white) circles, which loses the solver's colours
+    private val osuTint by ToggleSetting("Osu! Tint Circles", true).withDescription("Colour the osu! circles with the solver colours. Off draws the skin's own circles.").showIf { slotStyle.value == 3 }
     val breakTimeout by SliderSetting("Break Timeout", 500, 300, 800, 50, "ms").withDescription("How long should the solver wait for a click to be confirmed by hypixel")
     private val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
@@ -104,15 +109,33 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private var hoveredSlot: Int? = null
 
     /// fork: "Osu!" slot style. Draw-only state in fixed arrays so a frame allocates nothing; it never feeds hoveredSlot or a click.
-    private const val OSU_HIT_MS = 260L
+    /// A click is judged by how soon it follows the previous one (a terminal has no timing windows of its own): a click on a
+    /// wrong slot is a miss. Score and combo are osu!'s classic formula and are display only.
+    private const val OSU_HIT_MS = 380L
     private const val OSU_HITS = 8
-    private const val OSU_TRAIL = 8
+    private const val OSU_300_MS = 400L
+    private const val OSU_100_MS = 800L
+    private const val OSU_TRAIL = 48
+    private const val OSU_TRAIL_MS = 260L
+    private const val OSU_TRAIL_STEP = 1.2f
     private val osuHitSlot = IntArray(OSU_HITS) { - 1 }
+    private val osuHitKind = IntArray(OSU_HITS)
     private val osuHitAt = LongArray(OSU_HITS)
     private var osuHitHead = 0
-    private val osuTrail = FloatArray(OSU_TRAIL * 2)
+    private val osuTrailX = FloatArray(OSU_TRAIL)
+    private val osuTrailY = FloatArray(OSU_TRAIL)
+    private val osuTrailAt = LongArray(OSU_TRAIL)
     private var osuTrailHead = 0
-    private var osuTrailSize = 0
+    private var osuTrailLastX = 0f
+    private var osuTrailLastY = 0f
+    private var osuTrailHasLast = false
+    private var osuScore = 0
+    private var osuCombo = 0
+    private var osuLastHitAt = 0L
+    private var osuScoreText = "00000000"
+    private var osuComboText = "0x"
+    private val osuJudgements = arrayOf("hit0", "hit50", "hit100", "hit300")
+    private val osuJudgementValue = intArrayOf(0, 50, 100, 300)
 
     override fun init() {
         register<TerminalEvent.Open> {
@@ -204,7 +227,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             }
 
             handler.render(event.context, solutionColor.value, ::slotPos, mx, my, ::hoveredSlot)
-            drawOsuOverlay(event.context, handler, ::slotPos, mx, my, height, pad)
+            drawOsuOverlay(event.context, handler, ::slotPos, mx, my, width, height, pad)
 
             } finally {
                 if (posePushed) event.context.pose().popMatrix()
@@ -321,7 +344,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
 
         handler.render(ctx, solutionColor.value, ::slotPos, mx, my, ::hoveredSlot)
-        drawOsuOverlay(ctx, handler, ::slotPos, mx, my, height, pad)
+        drawOsuOverlay(ctx, handler, ::slotPos, mx, my, width, height, pad)
 
         ctx.pose().popMatrix()
         Resolution.pop(ctx)
@@ -345,7 +368,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 val fw = w.toFloat()
                 val fh = h.toFloat()
                 // shortcut: only Melody's column is non-square and it is taller than wide; a wide slot would need a horizontal capsule
-                if (fw == fh) ctx.osuHitCircle(osuSkin.value, fx + fw / 2f, fy + fh / 2f, fw / 2f, color)
+                if (fw == fh) ctx.osuHitCircle(osuSkin.value, fx + fw / 2f, fy + fh / 2f, fw / 2f, if (osuTint.value) color.withAlpha(255) else Color.WHITE)
                 else ctx.drawCapsule(fx, fy, fw, fh, color, Color.WHITE, 1.2f)
             }
         }
@@ -355,19 +378,49 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuHitSlot.fill(- 1)
         osuHitAt.fill(0L)
         osuHitHead = 0
-        osuTrailSize = 0
+        osuTrailAt.fill(0L)
+        osuTrailHasLast = false
+        osuScore = 0
+        osuCombo = 0
+        osuLastHitAt = 0L
+        osuScoreText = "00000000"
+        osuComboText = "0x"
+    }
+
+    private fun pushOsuJudgement(gridSlot: Int, kind: Int, now: Long) {
+        osuHitSlot[osuHitHead] = gridSlot
+        osuHitKind[osuHitHead] = kind
+        osuHitAt[osuHitHead] = now
+        osuHitHead = (osuHitHead + 1) % OSU_HITS
+    }
+
+    private fun setOsuCombo(combo: Int) {
+        osuCombo = combo
+        osuComboText = "${combo}x"
     }
 
     /// fork: a hit is a click, recorded when it happens. It used to be inferred from a slot leaving the solution, which
     /// drew the "300" a second time when Hypixel confirmed a click later than Break Timeout.
     private fun noteOsuHit(gridSlot: Int) {
-        osuHitSlot[osuHitHead] = gridSlot
-        osuHitAt[osuHitHead] = System.currentTimeMillis()
-        osuHitHead = (osuHitHead + 1) % OSU_HITS
+        val now = System.currentTimeMillis()
+        val gap = if (osuLastHitAt == 0L) 0L else now - osuLastHitAt
+        val kind = if (gap <= OSU_300_MS) 3 else if (gap <= OSU_100_MS) 2 else 1
+        // osu! v1: value + value * (combo before this hit) / 25
+        osuScore += osuJudgementValue[kind] * (1 + osuCombo / 25)
+        osuScoreText = osuScore.toString().padStart(8, '0')
+        setOsuCombo(osuCombo + 1)
+        osuLastHitAt = now
+        pushOsuJudgement(gridSlot, kind, now)
+    }
+
+    /// fork: a click on a slot that is not part of the solution breaks the combo, as a miss does in osu!
+    private fun noteOsuMiss(gridSlot: Int) {
+        setOsuCombo(0)
+        pushOsuJudgement(gridSlot, 0, System.currentTimeMillis())
     }
 
     /** Approach rings, hit lighting, "300" bursts, combo and cursor trail. Reads solver state, writes none of it. */
-    private fun drawOsuOverlay(ctx: GuiGraphicsExtractor, handler: Terminal, slotPos: (Int) -> Pair<Float, Float>, mx: Float, my: Float, height: Float, pad: Float) {
+    private fun drawOsuOverlay(ctx: GuiGraphicsExtractor, handler: Terminal, slotPos: (Int) -> Pair<Float, Float>, mx: Float, my: Float, width: Float, height: Float, pad: Float) {
         if (slotStyle.value != 3) return
         val now = System.currentTimeMillis()
 
@@ -389,7 +442,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             }
         }
 
-        // a click is the hit: osu!'s flash and "300" on the slot that was clicked
+        // a click is the hit: osu!'s flash and judgement on the slot that was clicked
         for (i in osuHitSlot.indices) {
             val slot = osuHitSlot[i]
             if (slot < 0) continue
@@ -400,26 +453,56 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             }
             val k = age / OSU_HIT_MS.toFloat()
             val (x, y) = slotPos(slot)
-            ctx.osuLighting(osuSkin.value, x + 8f, y + 8f, 8f, (200 * (1f - k)).toInt())
-            ctx.osuJudgement(osuSkin.value, x + 8f, y + 8f, 10f * (0.9f + 0.2f * k), (255 * (1f - k)).toInt())
+            val kind = osuHitKind[i]
+            if (kind > 0) ctx.osuLighting(osuSkin.value, x + 8f, y + 8f, 8f, (200 * (1f - k)).toInt())
+            ctx.osuJudgement(osuSkin.value, osuJudgements[kind], x + 8f, y + 8f, 10f * (0.9f + 0.2f * k), (255 * (1f - k)).toInt())
         }
 
-        ctx.drawString("${handler.completedClicks()}x", - pad, height + pad + 2f, scale = 1.2f)
+        // combo bottom left, score bottom right (the title sits above the grid)
+        ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f)
+        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f, 0f)
 
-        osuTrail[osuTrailHead * 2] = mx
-        osuTrail[osuTrailHead * 2 + 1] = my
-        osuTrailHead = (osuTrailHead + 1) % OSU_TRAIL
-        if (osuTrailSize < OSU_TRAIL) osuTrailSize ++
-        for (i in 1 until osuTrailSize) {
-            val idx = (osuTrailHead - 1 - i + OSU_TRAIL) % OSU_TRAIL
-            val fade = 1f - i / OSU_TRAIL.toFloat()
-            ctx.osuTrail(osuSkin.value, osuTrail[idx * 2], osuTrail[idx * 2 + 1], 4f * fade + 2f, (130 * fade).toInt())
+        // stamp the trail along the path since last frame so a fast move leaves a line, not dots; a jump (cursor centred) does not
+        if (osuTrailHasLast) {
+            val dx = mx - osuTrailLastX
+            val dy = my - osuTrailLastY
+            val dist = sqrt(dx * dx + dy * dy)
+            if (dist > 60f) stampOsuTrail(mx, my, now)
+            else if (dist >= OSU_TRAIL_STEP) {
+                val n = (dist / OSU_TRAIL_STEP).toInt()
+                val ux = osuTrailLastX
+                val uy = osuTrailLastY
+                for (step in 1..n) stampOsuTrail(ux + dx * step * OSU_TRAIL_STEP / dist, uy + dy * step * OSU_TRAIL_STEP / dist, now)
+            }
+        }
+        else stampOsuTrail(mx, my, now)
+        val trailSize = osuTrailSize(osuSkin.value)
+        for (i in 0 until OSU_TRAIL) {
+            val age = now - osuTrailAt[i]
+            if (osuTrailAt[i] == 0L || age >= OSU_TRAIL_MS) continue
+            val fade = 1f - age / OSU_TRAIL_MS.toFloat()
+            ctx.osuTrail(osuSkin.value, osuTrailX[i], osuTrailY[i], trailSize * (0.5f + 0.5f * fade), (230 * fade).toInt())
         }
         ctx.osuCursor(osuSkin.value, mx, my)
     }
 
+    private fun stampOsuTrail(x: Float, y: Float, now: Long) {
+        osuTrailX[osuTrailHead] = x
+        osuTrailY[osuTrailHead] = y
+        osuTrailAt[osuTrailHead] = now
+        osuTrailHead = (osuTrailHead + 1) % OSU_TRAIL
+        osuTrailLastX = x
+        osuTrailLastY = y
+        osuTrailHasLast = true
+    }
+
     fun drawCenteredText(ctx: GuiGraphicsExtractor, text: String, slotX: Number, slotY: Number) {
         val centerX = slotX.toFloat() + 8f
+        // fork: osu! prints the number inside the circle in the skin's own digits
+        if (slotStyle.value == 3 && text.isNotEmpty() && text.all { it in '0'..'9' }) {
+            ctx.osuDigits(osuSkin.value, "default", text, centerX, slotY.toFloat() + 8f, 6.5f, 0.5f)
+            return
+        }
         val centerY = slotY.toFloat() + 8f - UGraphics.getFontHeight() / 2
         ctx.drawCenteredString(text, centerX, centerY, color = overlayTextColor.value)
     }
@@ -443,13 +526,16 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         return getClickForSlot(slot)?.also {
             predict(it)
             // fork: osu! feedback fires on the click itself; Melody's hover index is a button, not a grid slot
-            noteOsuHit(if (this is MelodyTerminal) (hoveredButton ?: slot) * 9 + gridSize.first - 1 else slot)
+            if (slotStyle.value == 3) noteOsuHit(if (this is MelodyTerminal) (hoveredButton ?: slot) * 9 + gridSize.first - 1 else slot)
         }
     }
 
     private fun Terminal.click() {
         if (TerminalListener.checkFcDelay()) return
-        hoveredClick()?.send()
+        val click = hoveredClick()
+        if (click != null) click.send()
+        // fork: a click inside the grid that is not a solution slot is a miss (the osu! combo breaks; nothing is sent either way)
+        else if (slotStyle.value == 3) hoveredSlot?.let { slot -> (if (this is MelodyTerminal) hoveredButton?.let { it * 9 + gridSize.first - 1 } else slot)?.let { noteOsuMiss(it) } }
     }
 
     fun Terminal.enabled() = when (this) {

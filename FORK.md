@@ -1163,3 +1163,22 @@ with it - and keep Melody's mapping from its hover index (a button, 0-2) to the 
 `hoveredButton * 9 + gridSize.first - 1`. Do not re-add a solution-diff burst: it double-fires on a late
 confirmation. `OsuSkin.kt` is a new file and survives a rebase untouched; if a Minecraft bump renames
 `GuiElementRenderState` / `TextureSetup` / `addVertexWith2DPose`, only `osuSprite` has to be ported.
+### Osu! style, second pass: fidelity, score and combo, trail
+
+- **Circles are no longer washed out.** The solver colours carry a translucent alpha (130); the circle is now tinted with
+  that colour at full alpha, as osu! tints a hit circle with a combo colour. `Osu! Tint Circles` off draws the skin's own
+  white circles instead (the Rafis skin's `skin.ini` sets every combo colour to white).
+- **Numbers inside the circle.** With `Osu!` selected `drawCenteredText` prints an all-digit label (Numbers' count,
+  Rubix's click count) with the skin's `default-N` sprites; anything else (Rubix's "-1") still uses the font.
+- **Judgements, score and combo.** A terminal has no timing windows, so a click is judged by the gap since the previous
+  one (<= 400 ms 300, <= 800 ms 100, else 50; the first click is 300). A click inside the grid on a slot that is not a
+  solution slot is a miss (`hit0`, combo to 0; nothing extra is sent). Score is osu!'s classic
+  `value + value * combo / 25`, drawn bottom right in the skin's `score-N` digits; combo bottom left. Display only: none of it
+  feeds `hoveredSlot` or a click.
+- **Cursor trail.** The old trail stamped one 2-6 unit dot per frame, and the default skin's trail is a 10px faint dot, so
+  it was invisible. Stamps are now interpolated along the path every 1.2 units, last 260 ms, and are sized from the skin's
+  own trail-to-cursor proportion with a 5 unit floor. A jump over 60 units (the cursor being centred) draws no line.
+- **Cursor centre.** The default skin's `cursormiddle` is drawn over the cursor; a skin that ships none (Rafis) does not
+  borrow it.
+- Conflict notes: `noteOsuMiss` is called from `Terminal.click()` and `noteOsuHit` from `hoveredClick()`; keep both. The
+  overlay now takes the grid `width` for the score.
