@@ -1,4 +1,4 @@
-osu_hit.ogg - "normal-hitnormal.wav" from the osu! legacy skin, by ppy Pty Ltd.
-Source: https://github.com/ppy/osu-resources (osu.Game.Resources/Skins/Legacy/normal-hitnormal.wav, commit 77b5d8e0)
-Licence: Creative Commons Attribution-NonCommercial 4.0 International (https://creativecommons.org/licenses/by-nc/4.0/)
-Changes: downmixed to mono and re-encoded as Ogg Vorbis.
+osu_hit.ogg - a mix of two sounds from the "Decaplets" osu! skin by Ayayk (https://osu.ppy.sh/community/forums/topics/1775463):
+  soft-hitsoft.wav and key-press-1.wav, downmixed to mono, summed, trimmed with a 10 ms fade-out and re-encoded as Ogg Vorbis.
+Licence: none declared by the skin; kept for the owner's personal, non-commercial build only.
+The previous sound was "normal-hitnormal.wav" from the osu! legacy skin by ppy Pty Ltd (osu-resources, CC BY-NC 4.0); see git history.
