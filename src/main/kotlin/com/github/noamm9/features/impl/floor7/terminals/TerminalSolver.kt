@@ -507,10 +507,24 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         resetOsu()
     }
 
+    /// fork: the osu! hitsound used to ride only the click packet, so a click that drew its hit but sent no packet (or whose
+    /// packet event never reached this handler) was silent. It now also plays on the click itself; the packet path skips a
+    /// click this already covered, and still covers clicks that never went through hoveredClick (AutoTerminal).
+    private var osuSoundAt = 0L
+
+    private fun playOsuHitsound() {
+        if (! soundsEnabled.value || ! osuHitsound.value) return
+        osuSoundAt = System.currentTimeMillis()
+        mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
+    }
+
     fun playClickSound() {
         if (! soundsEnabled.value) return
         // mc.execute like the Click Sound's own path: PacketEvent.Sent is not guaranteed to be on the client thread
-        if (slotStyle.value == 3 && osuHitsound.value) mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
+        if (slotStyle.value == 3 && osuHitsound.value) {
+            if (System.currentTimeMillis() - osuSoundAt < 150L) return
+            mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
+        }
         else clickSound.invoke()
     }
 
@@ -519,7 +533,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         return getClickForSlot(slot)?.also {
             predict(it)
             // fork: osu! feedback fires on the click itself; Melody's hover index is a button, not a grid slot
-            if (slotStyle.value == 3) noteOsuHit(if (this is MelodyTerminal) (hoveredButton ?: slot) * 9 + gridSize.first - 1 else slot)
+            if (slotStyle.value == 3) {
+                noteOsuHit(if (this is MelodyTerminal) (hoveredButton ?: slot) * 9 + gridSize.first - 1 else slot)
+                playOsuHitsound()
+            }
         }
     }
 
