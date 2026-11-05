@@ -134,6 +134,14 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private var osuCombo = 0
     private var osuLastHitAt = 0L
     private var osuComboHitAt = 0L
+    // Melody's approach ring: the indicator only moves a whole column per server update, so the ring glides toward that
+    // distance at the measured step speed instead of jumping
+    private var osuRingDist = 0f
+    private var osuRingRow = -1
+    private var osuRingLastCur = -1
+    private var osuRingChangeAt = 0L
+    private var osuRingFrameAt = 0L
+    private var osuRingStepMs = 250f
     private var osuScoreText = "00000000"
     private var osuComboText = "0x"
     private val osuJudgements = arrayOf("hit0", "hit50", "hit100", "hit300")
@@ -386,6 +394,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuCombo = 0
         osuLastHitAt = 0L
         osuComboHitAt = 0L
+        osuRingRow = -1
+        osuRingLastCur = -1
+        osuRingChangeAt = 0L
+        osuRingFrameAt = 0L
         osuScoreText = "00000000"
         osuComboText = "0x"
     }
@@ -435,7 +447,21 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             // the ring closes onto the button as the indicator reaches the right column
             if (correct != null && current != null && row != null) {
                 val (x, y) = slotPos(handler.gridSize.first - 1 + row * 9)
-                ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + abs(current - correct) * 3f, Color.WHITE.withAlpha(200))
+                val target = abs(current - correct).toFloat()
+                if (current != osuRingLastCur) {
+                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
+                    osuRingLastCur = current
+                    osuRingChangeAt = now
+                }
+                // first frame, or a new button row (the indicator restarts): snap; otherwise glide at one column per step
+                if (osuRingFrameAt == 0L || row != osuRingRow) osuRingDist = target
+                else {
+                    val move = (now - osuRingFrameAt).coerceAtMost(100L) / osuRingStepMs
+                    osuRingDist = if (osuRingDist < target) minOf(target, osuRingDist + move) else maxOf(target, osuRingDist - move)
+                }
+                osuRingRow = row
+                osuRingFrameAt = now
+                ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha(200))
             }
         }
 
@@ -456,11 +482,11 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
 
         // combo bottom left, score bottom right (the title sits above the grid)
-        ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f, 0.8f)
+        ctx.osuDigits(osuSkin.value, "score", osuScoreText, width + pad, height + pad + 6f, 7f, 1f, 0.45f)
         // the combo pops on every hit: up fast, then back down, like osu!'s combo counter
         val pop = (now - osuComboHitAt) / OSU_COMBO_POP_MS.toFloat()
         val comboScale = if (osuComboHitAt == 0L || pop >= 1f) 1f else 1f + 0.45f * (if (pop < 0.2f) pop / 0.2f else 1f - (pop - 0.2f) / 0.8f)
-        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f * comboScale, 0f, 0.8f)
+        ctx.osuDigits(osuSkin.value, "score", osuComboText, - pad, height + pad + 6f, 7f * comboScale, 0f, 0.45f)
 
         // stamp the trail along the path since last frame so a fast move leaves a line, not dots; a jump (cursor centred) does not
         if (osuTrailHasLast) {
