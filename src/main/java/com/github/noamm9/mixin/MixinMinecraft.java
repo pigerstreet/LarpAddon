@@ -144,32 +144,48 @@ public abstract class MixinMinecraft {
             ((IGlowingEntity) entity).noammaddons$isGlowing(false);
             return original;
         }
-        var event = new CheckEntityGlowEvent(entity);
+        // fork: upstream's per-tick cache of the event's answer (3549d1fc), kept above the fork's gate. Only the
+        // listeners' answer is reused for the rest of the tick; the CHEAT cancel branch and the LEGIT sight test below
+        // still run on every call, so an entity that comes into view mid-tick is not held back, and the sight test
+        // never overwrites the cached answer (glowWanted) the way it does the live flag.
+        var glow = (IGlowingEntity) entity;
+        boolean canceled;
+        boolean wants;
+        if (this.player == null || glow.noammaddons$glowCheckTick() != this.player.tickCount) {
+            var event = new CheckEntityGlowEvent(entity);
+            canceled = EventBus.post(event);
+            wants = event.getShouldGlow();
+            if (! canceled) glow.noammaddons$glowColor(event.getColor());
+            glow.noammaddons$glowCancelled(canceled);
+            glow.noammaddons$glowWanted(wants);
+            if (this.player != null) glow.noammaddons$glowCheckTick(this.player.tickCount);
+        }
+        else {
+            canceled = glow.noammaddons$glowCancelled();
+            wants = glow.noammaddons$glowWanted();
+        }
         //#if CHEAT
         // fork: a cancel here means Box3D wants this entity lit but draws it as a box, so the vanilla outline is
         // refused by answering false. That answer was also given to EntityCulling, whose cull task runs on its own
         // CullThread and deliberately never culls an entity this method says is glowing - so with Box3D on, every
         // ESP target behind a wall was culled, never extracted, and never got its box. The render thread still
         // gets false; any other caller gets the truth.
-        if (EventBus.post(event)) return ! ((Minecraft) (Object) this).isSameThread();
+        if (canceled) return ! ((Minecraft) (Object) this).isSameThread();
         //#else
-        //$boolean canceled = EventBus.post(event);
         // fork: the two raw checks that used to sit here - isInvisibleTo and hasLineOfSight - are
         // what upstream has now wrapped in LegitEntityVisibility. Its isVisible is exactly
         // `!isInvisibleTo && hasLineOfSight`, so the negation below is the predicate this line
         // already had; it additionally bounds the raycast to 128 blocks, memoises the answer for
         // 100ms per entity and invalidates on world change and entity unload. The placement is the
         // fork's and stays: this still runs only for an entity the event said should glow.
-        //$if ((canceled || event.getShouldGlow()) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
+        //$if ((canceled || wants) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
         //$    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
         //$    return original;
         //$}
         //$if (canceled) return false;
         //#endif
 
-        var glow = (IGlowingEntity) entity;
-        glow.noammaddons$isGlowing(event.getShouldGlow());
-        glow.noammaddons$glowColor(event.getColor());
+        glow.noammaddons$isGlowing(wants);
 
         return original || glow.noammaddons$isGlowing();
     }
