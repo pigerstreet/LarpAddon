@@ -50,9 +50,21 @@ object InstantLeap {
         // Clicking someone does something else with it.
         if (mc.hitResult?.type == HitResult.Type.ENTITY || player.isUsingItem || player.isSpectator) return false
         (mc as IMinecraft).`la$startUseItem`()
+        useHeld = true
         shownAt = System.currentTimeMillis(); queued = null; dismissedAt = 0
         mc.gui.setScreen(Predicted(ChestMenu.sixRows(- 7, player.inventory)))
         return true
+    }
+
+    /** Set by the press that opened the stand-in; vanilla repeats a held right click every 4 ticks, which would reopen the menu once it closes. */
+    private var useHeld = false
+
+    /** Minecraft.startUseItem: true while the opening right click is still held (a repeat use is dropped). */
+    @JvmStatic fun swallowUse(): Boolean {
+        if (! useHeld) return false
+        if (mc.options.keyUse.isDown) return true
+        useHeld = false
+        return false
     }
 
     /** A pick on the stand-in: held for the real menu. */

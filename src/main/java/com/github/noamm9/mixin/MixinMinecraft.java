@@ -61,6 +61,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void preUseItem(CallbackInfo ci) {
+        if (com.github.noamm9.features.impl.dungeon.InstantLeap.swallowUse()) { ci.cancel(); return; }
         handleHitResult(ci, false);
     }
 
