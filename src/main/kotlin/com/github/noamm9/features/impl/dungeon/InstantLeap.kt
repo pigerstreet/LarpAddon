@@ -119,6 +119,8 @@ object InstantLeap {
 
     fun tick() {
         val now = System.currentTimeMillis()
+        // Closing a screen re-reads the physical button (MouseHandler.grabMouse), so a release is only seen with no screen up.
+        if (useHeld && mc.gui.screen() == null && ! mc.options.keyUse.isDown) useHeld = false
         if (shownAt != 0L && mc.gui.screen() is Predicted && now - shownAt > giveUpMs()) {
             shownAt = 0; queued = null
             mc.gui.setScreen(null)
