@@ -49,6 +49,8 @@ object RoomAlerts: Feature("Alerts when certain stuff happens in your current ro
 
             alertText = when (event.newState) {
                 RoomState.CLEARED if clear.value -> (if (event.room.data.secrets == 0) "&a" else "") + "Cleared"
+                // fork: a room with no secrets can go straight to the green check, never the white one, so it was never announced
+                RoomState.GREEN if (clear.value && event.room.data.secrets == 0 && event.oldState != RoomState.CLEARED) -> "&aCleared"
                 RoomState.GREEN if (secrets.value && event.room.data.secrets > 0) -> "&aSecrets Done!"
                 else -> return@register
             }
