@@ -46,6 +46,7 @@ import net.minecraft.sounds.SoundEvents
 import org.lwjgl.glfw.GLFW
 import java.awt.Color
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.sqrt
 
 object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICustomMenu, ICommandProvider {
@@ -141,6 +142,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     // indicator is about to be: from the column it is on toward the next one (the direction it last moved), at the
     // measured step speed. It lands on the button exactly when the indicator reaches the right column, not a step later.
     private var osuRingDist = 0f
+    private var osuRingPos = 0f
+    private var osuRingFrameAt = 0L
     private var osuRingRow = -1
     private var osuRingLastCur = -1
     private var osuRingDir = 0
@@ -461,7 +464,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 if (current != osuRingLastCur) {
                     val sameRow = row == osuRingRow
                     // osuRingDir == 0 is the first move of a row: it is timed from when the row was drawn, not from a move
-                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L && sameRow && osuRingDir != 0) osuRingStepMs = (osuRingStepMs + (now - osuRingChangeAt).coerceIn(60L, 600L)) / 2f
+                    if (osuRingLastCur != - 1 && osuRingChangeAt != 0L && sameRow && osuRingDir != 0) osuRingStepMs = (now - osuRingChangeAt).let { gap -> if (gap in (osuRingStepMs * 0.4f).toLong() .. (osuRingStepMs * 2.5f).toLong()) osuRingStepMs * 0.75f + gap * 0.25f else osuRingStepMs }.coerceIn(60f, 600f)
                     osuRingDir = if (osuRingLastCur != - 1 && sameRow) (current - osuRingLastCur).coerceIn(- 1, 1) else 0
                     osuRingLastCur = current
                     osuRingChangeAt = now
@@ -469,7 +472,19 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 // shortcut: the next column is guessed from the last move; the first step of a row and the ends of the row hold still
                 val frac = ((now - osuRingChangeAt) / osuRingStepMs).coerceIn(0f, 1f)
                 val pos = if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) current + osuRingDir * frac else current.toFloat()
-                osuRingDist = abs(pos - correct)
+                // fork: the prediction jumps whenever a server update lands early or stalls when it lands late (network jitter),
+                // so the ring is drawn from its own position: it moves at the step speed every frame and is pulled toward the
+                // prediction (time-based, so frame rate does not matter), never leaving the segment between the two columns.
+                val dt = (now - osuRingFrameAt).coerceIn(0L, 100L).toFloat()
+                osuRingFrameAt = now
+                if (row != osuRingRow) osuRingPos = pos
+                else {
+                    val lastCol = (handler.gridSize.first - 2).toFloat()
+                    osuRingPos = (osuRingPos + osuRingDir * dt / osuRingStepMs).coerceIn(0f, lastCol)
+                    osuRingPos += (pos - osuRingPos) * (1f - exp(- dt / 80f))
+                    if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) osuRingPos = osuRingPos.coerceIn(minOf(current.toFloat(), current + osuRingDir.toFloat()), maxOf(current.toFloat(), current + osuRingDir.toFloat()))
+                }
+                osuRingDist = abs(osuRingPos - correct)
                 osuRingRow = row
                 ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha(200))
             }
