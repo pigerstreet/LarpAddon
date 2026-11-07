@@ -44,6 +44,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     private val highlightInCore by ToggleSetting("Highlight Players in core", true).withDescription("Hightlights teammates in green if they are inside core in F7/M7 S3").showIf { customLeapMenu.value }
     private val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
     /// fork: Instant Open, see InstantLeap.
+    /// fork: a timeline of the leap menu in config/leap-debug.log, see LeapDebug
+    val debugLog by ToggleSetting("Leap Debug", true).withDescription("Writes what the leap menu does to config/leap-debug.log (right click, screens, keypresses, use-item packets), to find a menu that opens twice.").showIf { customLeapMenu.value }
     internal val instantOpen by ToggleSetting("Instant Open", true).withDescription("The leap menu opens the moment you right-click a leap, drawn from what's already known of your party, and can be clicked straight away; the leap you pick is clicked in the real menu the instant it arrives. Off: the menu opens when Hypixel sends it.").showIf { customLeapMenu.value }
 
     private val mapLeap by ToggleSetting("Map Leap", false).withDescription("Click a teammate on the dungeon map to leap to them.").showIf { customLeapMenu.value && DungeonMap.enabled && MapConfig.mapEnabled.value }
@@ -262,11 +264,13 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             if (! leapKeybinds.value) return@register
             val index = keyToIndex(event.key) ?: return@register
 
+            LeapDebug.log { "container key ${event.key} on ${event.screen.javaClass.simpleName} slot=$index" }
             event.isCanceled = true
             triggerLeap(index)
         }
 
         register<PacketEvent.Sent> {
+            if (event.packet is ServerboundUseItemPacket) LeapDebug.log { "SEND use-item held=${mc.player?.mainHandItem?.skyblockId} by ${LeapDebug.who()}" }
             if (event.packet !is ServerboundUseItemPacket) return@register
             val id = mc.player?.mainHandItem?.skyblockId
             if (id == "SPIRIT_LEAP" || id == "INFINITE_SPIRIT_LEAP") {
@@ -283,6 +287,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             val key = event.keyEvent.key
             val bound = keybindKeys.any { it.value == key } || classesKeys.any { it.value == key }
             if (! bound) return@register
+            LeapDebug.log { "QUEUE key $key (screen=${UMinecraft.currentScreenObj?.javaClass?.simpleName}, ${now - leapUsedAt}ms after the leap use)" }
             event.isCanceled = true
             queuedKey = key
             queuedAt = now
@@ -290,8 +295,19 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
         register<TickEvent.End> { InstantLeap.tick() }
 
-        register<MainThreadPacketReceivedEvent.Post> { if (event.packet is ClientboundContainerClosePacket) clicked = false }
-        register<PacketEvent.Sent> { if (event.packet is ServerboundContainerClosePacket) clicked = false }
+        register<MainThreadPacketReceivedEvent.Post> {
+            if (event.packet is ClientboundContainerClosePacket) clicked = false
+            LeapDebug.log {
+                val p = event.packet
+                if (p is ClientboundContainerClosePacket) "RECV container-close"
+                else if (p is net.minecraft.network.protocol.game.ClientboundOpenScreenPacket) "RECV open-screen '${p.title.string}' id=${p.containerId}"
+                else null
+            }
+        }
+        register<PacketEvent.Sent> {
+            if (event.packet is ServerboundContainerClosePacket) clicked = false
+            if (event.packet is ServerboundContainerClosePacket) LeapDebug.log { "SEND container-close by ${LeapDebug.who()}" }
+        }
     }
 
     private fun getHoveredIndex(): Int? {

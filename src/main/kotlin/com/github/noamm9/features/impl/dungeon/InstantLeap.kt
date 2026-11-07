@@ -49,6 +49,7 @@ object InstantLeap {
         if (! player.mainHandItem.skyblockId.containsOneOf("SPIRIT_LEAP", "INFINITE_SPIRIT_LEAP")) return false
         // Clicking someone does something else with it.
         if (mc.hitResult?.type == HitResult.Type.ENTITY || player.isUsingItem || player.isSpectator) return false
+        LeapDebug.log { "PRESS right click: opening the stand-in" }
         (mc as IMinecraft).`la$startUseItem`()
         useHeld = true
         shownAt = System.currentTimeMillis(); queued = null; dismissedAt = 0
@@ -69,6 +70,7 @@ object InstantLeap {
 
     /** A pick on the stand-in: held for the real menu. */
     fun hold(name: String) {
+        LeapDebug.log { "HOLD $name (screen=${mc.gui.screen()?.javaClass?.simpleName})" }
         queued = name; queuedAt = System.currentTimeMillis()
         tryClick()
         // The pick is made: the stand-in goes at once instead of waiting for the real menu to replace it, which read as
@@ -85,6 +87,7 @@ object InstantLeap {
 
     /** The server opened a menu. */
     @JvmStatic fun onOpened() {
+        LeapDebug.log { "OPENED screen=${mc.gui.screen()?.javaClass?.simpleName} title='${(mc.gui.screen() as? AbstractContainerScreen<*>)?.title?.string}' queued=$queued dismissedAt=$dismissedAt" }
         val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
         if (screen is Predicted || ! screen.title.string.lowercase().containsOneOf("spirit leap", "teleport to player")) return
         if (dismissedAt != 0L && System.currentTimeMillis() - dismissedAt < GIVE_UP_MAX_MS) {
@@ -111,6 +114,7 @@ object InstantLeap {
             it.item.`is`(Items.PLAYER_HEAD) && it.item.hoverName.string.substringAfter(' ').equals(name, true)
         } ?: return
         queued = null
+        LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
         mc.gameMode?.handleContainerInput(screen.menu.containerId, slot.index, 0, ContainerInput.PICKUP, player)
         player.closeContainer()
         ChatUtils.modMessage("Teleporting to $name.")
@@ -127,8 +131,15 @@ object InstantLeap {
         return (ping * 3L + 300).coerceIn(GIVE_UP_MIN_MS, GIVE_UP_MAX_MS)
     }
 
+    private var seenScreen: Any? = null
+
     fun tick() {
         val now = System.currentTimeMillis()
+        val cur = mc.gui.screen()
+        if (cur !== seenScreen) {
+            seenScreen = cur
+            LeapDebug.log { "SCREEN -> ${cur?.javaClass?.simpleName ?: "none"} ${(cur as? AbstractContainerScreen<*>)?.title?.string ?: ""} queued=$queued" }
+        }
         // Closing a screen re-reads the physical button (MouseHandler.grabMouse), so a release is only seen with no screen up.
         if (useHeld && mc.gui.screen() == null && ! mc.options.keyUse.isDown) useHeld = false
         if (shownAt != 0L && mc.gui.screen() is Predicted && now - shownAt > giveUpMs()) {
