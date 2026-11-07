@@ -26,6 +26,7 @@ import net.minecraft.network.chat.*
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
+import kotlin.math.abs
 import kotlin.random.Random
 import java.util.*
 
@@ -62,8 +63,26 @@ object PartyFinder: Feature(), ICommandProvider {
     private val minimumSecrets by SliderSetting("Minimum Secrets", 0, 0, 200, 1, suffix = "k").withDescription("Minimum secrets in thousands.").showIf { autoKick.value }
     private val minimumMagicalPower by SliderSetting("Minimum MP", 0, 0, 3000, 10).withDescription("Minimum MP Set to 0 to disable. Skipped when Inventory API is off.").showIf { autoKick.value }
     // fork: a joke kick message - a share of joiners who meet the requirements are told their IQ is too low, and stay
-    private val iqCheck by ToggleSetting("IQ Check", false).withDescription("Sends a fake kick message in party chat for a made-up low IQ, e.g. IQ(83/140), to a random share of joiners who meet the requirements. Nobody is kicked for it.").showIf { autoKick.value }
-    private val iqMessageChance by SliderSetting("IQ Message Chance", 20, 1, 100, 1, suffix = "%").withDescription("Chance that a joiner who meets the requirements gets the IQ message.").showIf { autoKick.value && iqCheck.value }
+    private val iqCheck by ToggleSetting("IQ Check", false).withDescription("Sends a fake kick message in party chat for a made-up shortfall (IQ, height, weight, IRL networth...), e.g. IQ(83/140), to a random share of joiners who meet the requirements. Nobody is kicked for it.").showIf { autoKick.value }
+    private val iqMessageChance by SliderSetting("IQ Message Chance", 20, 1, 100, 1, suffix = "%").withDescription("Chance that a joiner who meets the requirements gets a joke kick message.").showIf { autoKick.value && iqCheck.value }
+    private val jokeIq by ToggleSetting("Joke: IQ", true).withDescription("IQ(83/140)").showIf { autoKick.value && iqCheck.value }
+    private val jokeHeight by ToggleSetting("Joke: Height", true).withDescription("Height(5'3\"/5'10\")").showIf { autoKick.value && iqCheck.value }
+    private val jokeWeight by ToggleSetting("Joke: Weight", true).withDescription("Weight(41kg/60kg)").showIf { autoKick.value && iqCheck.value }
+    private val jokeNetworth by ToggleSetting("Joke: IRL Networth", true).withDescription("IRL Networth(\$312/\$50k)").showIf { autoKick.value && iqCheck.value }
+    private val jokeRizz by ToggleSetting("Joke: Rizz", true).withDescription("Rizz(2/10)").showIf { autoKick.value && iqCheck.value }
+    private val jokeAura by ToggleSetting("Joke: Aura", true).withDescription("Aura(-4210/10000)").showIf { autoKick.value && iqCheck.value }
+
+    /// fork: one made-up shortfall for the joke kick message, picked at random from the enabled kinds
+    private fun jokeReason(): String? {
+        val pool = mutableListOf<() -> String>()
+        if (jokeIq.value) pool.add { "IQ(${Random.nextInt(60, 100)}/140)" }
+        if (jokeHeight.value) pool.add { val inches = Random.nextInt(56, 67); "Height(${inches / 12}'${inches % 12}\"/5'10\")" }
+        if (jokeWeight.value) pool.add { "Weight(${Random.nextInt(35, 53)}kg/60kg)" }
+        if (jokeNetworth.value) pool.add { val nw = Random.nextInt(- 2000, 900); "IRL Networth(${if (nw < 0) "-" else ""}\$${abs(nw)}/\$50k)" }
+        if (jokeRizz.value) pool.add { "Rizz(${Random.nextInt(0, 4)}/10)" }
+        if (jokeAura.value) pool.add { "Aura(-${Random.nextInt(100, 9000)}/10000)" }
+        return pool.randomOrNull()?.invoke()
+    }
 
     private val dungeonGroupJoinRegex = Regex("^Party Finder > (\\w{1,16}) joined the dungeon group! \\((\\w+) Level (\\d+)\\)$")
     private val kickedPlayers = mutableSetOf<String>()
@@ -482,8 +501,7 @@ object PartyFinder: Feature(), ICommandProvider {
         }.ifEmpty {
             // fork: a joiner who meets the requirements may still get the joke IQ kick message, but is not kicked
             if (iqCheck.value && Random.nextInt(100) < iqMessageChance.value) {
-                val label = if (floorLabel.isEmpty()) "" else " ($floorLabel)"
-                ChatUtils.sendCommand("pc Kicking $name$label: IQ(${Random.nextInt(60, 100)}/140)")
+                jokeReason()?.let { ChatUtils.sendCommand("pc Kicking $name: $it") }
             }
             return
         }

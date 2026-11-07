@@ -71,7 +71,17 @@ object InstantLeap {
     fun hold(name: String) {
         queued = name; queuedAt = System.currentTimeMillis()
         tryClick()
+        // The pick is made: the stand-in goes at once instead of waiting for the real menu to replace it, which read as
+        // the menu closing and opening a second time before the leap went through. The real menu is not drawn while the
+        // pick waits for its head (holding), so it opens unseen and is clicked and closed the moment it can be.
+        if (queued != null && mc.gui.screen() is Predicted) {
+            shownAt = 0
+            mc.gui.setScreen(null)
+        }
     }
+
+    /** A pick is waiting for the real menu: the custom menu draws nothing meanwhile. */
+    @JvmStatic fun holding() = queued != null
 
     /** The server opened a menu. */
     @JvmStatic fun onOpened() {
@@ -126,7 +136,10 @@ object InstantLeap {
             mc.gui.setScreen(null)
             ChatUtils.modMessage("The leap menu didn't open.")
         }
-        if (queued != null && now - queuedAt > GIVE_UP_MAX_MS) queued = null
+        if (queued != null && now - queuedAt > GIVE_UP_MAX_MS) {
+            queued = null
+            ChatUtils.modMessage("The leap menu didn't open.")
+        }
         if (dismissedAt != 0L && now - dismissedAt > GIVE_UP_MAX_MS) dismissedAt = 0
     }
 

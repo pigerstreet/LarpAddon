@@ -142,6 +142,9 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             event.isCanceled = true
             // fork: the menu opened, so the right click is answered; hotkeys pressed after the leap must act at once.
             leapUsedAt = 0L
+            // fork: a pick made on Instant Open's stand-in is waiting for this menu's head; it is clicked and closed at once, so
+            // it is not drawn (it showed up a second time, then the leap went through)
+            if (InstantLeap.holding() && mc.gui.screen() !is InstantLeap.Predicted) return@register
 
             updateLeapMenu()
             if (queuedKey != - 1) {
