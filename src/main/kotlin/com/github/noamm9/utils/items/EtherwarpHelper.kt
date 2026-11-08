@@ -84,13 +84,15 @@ object EtherwarpHelper {
         val invDirY = if (dirY != 0.0) 1.0 / dirY else Double.MAX_VALUE
         val invDirZ = if (dirZ != 0.0) 1.0 / dirZ else Double.MAX_VALUE
 
-        val tDeltaX = abs(invDirX * stepX)
-        val tDeltaY = abs(invDirY * stepY)
-        val tDeltaZ = abs(invDirZ * stepZ)
+        // fork: an axis the ray does not move along never takes a step. It used to get tDelta 0 (and tMax 0 on an integer start),
+        // so the walk picked that axis forever and never advanced
+        val tDeltaX = if (stepX == 0) Double.MAX_VALUE else abs(invDirX * stepX)
+        val tDeltaY = if (stepY == 0) Double.MAX_VALUE else abs(invDirY * stepY)
+        val tDeltaZ = if (stepZ == 0) Double.MAX_VALUE else abs(invDirZ * stepZ)
 
-        var tMaxX = abs((x + max(stepX, 0) - start.x) * invDirX)
-        var tMaxY = abs((y + max(stepY, 0) - start.y) * invDirY)
-        var tMaxZ = abs((z + max(stepZ, 0) - start.z) * invDirZ)
+        var tMaxX = if (stepX == 0) Double.MAX_VALUE else abs((x + max(stepX, 0) - start.x) * invDirX)
+        var tMaxY = if (stepY == 0) Double.MAX_VALUE else abs((y + max(stepY, 0) - start.y) * invDirY)
+        var tMaxZ = if (stepZ == 0) Double.MAX_VALUE else abs((z + max(stepZ, 0) - start.z) * invDirZ)
 
         val currentPos = BlockPos.MutableBlockPos()
 

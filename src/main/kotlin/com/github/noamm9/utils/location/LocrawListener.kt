@@ -23,7 +23,8 @@ object LocrawListener: ISelfInit {
 
     private fun parseLocRaw(message: String) {
         if (! message.startsWith("{\"server\":") || ! message.endsWith("}")) return
-        val locRaw = JsonParser.parseString(message).getAsJsonObject()
+        // fork: a line shaped like {"server":} passes the prefix and suffix test and is not JSON; that threw out of the chat handler
+        val locRaw = runCatching { JsonParser.parseString(message).getAsJsonObject() }.getOrNull() ?: return
         if (locRaw.has("server")) server = locRaw.get("server").asString
         if (locRaw.has("gametype")) gameType = locRaw.get("gametype").asString
         if (locRaw.has("mode")) location = locRaw.get("mode").asString
