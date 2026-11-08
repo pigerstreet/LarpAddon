@@ -185,8 +185,7 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
             else TerminalListener.inTerm && TerminalListener.currentHandler is MelodyTerminal && windowId == TerminalListener.lastWindowId
         }
         if (buttonRow < 3) ThreadUtils.scheduledTask(1) { if (check()) clickSlot(actualSlot + 9) }
-        // fork: only row 0 has a button two rows down; from row 1 this clicked slot 43, which is not a button
-        if (buttonRow < 1) ThreadUtils.scheduledTask(2) { if (check()) clickSlot(actualSlot + 18) }
+        if (buttonRow < 2) ThreadUtils.scheduledTask(2) { if (check()) clickSlot(actualSlot + 18) }
     }
 
     /** The Melody button row under the mouse, read from whichever GUI is actually drawn so a stale value never fires. */
