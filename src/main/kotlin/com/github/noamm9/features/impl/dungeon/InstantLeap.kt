@@ -99,6 +99,26 @@ object InstantLeap {
         tryClick()
     }
 
+    /**
+     * The server sent a container close for [id]. Minecraft shuts whatever is open on any of them, whichever menu it was for, and
+     * Hypixel answers a close a moment after it is sent: the Loadouts menu closed just before a leap sent its close 200 ms later,
+     * which landed on the stand-in, so the menu vanished and then opened again when the real one arrived (leap-debug.log,
+     * 2026-11-08). Ignored while the stand-in is up (nothing the server knows is open) and while the leap menu is up for another
+     * container than [id].
+     */
+    @JvmStatic fun isStrayClose(id: Int): Boolean {
+        if (! LeapMenu.instantOpen.value || ! LeapMenuApi.isOn()) return false
+        val screen = mc.gui.screen()
+        val stray = when {
+            screen is Predicted -> true
+            screen is AbstractContainerScreen<*> && screen.title.string.lowercase().containsOneOf("spirit leap", "teleport to player") ->
+                mc.player?.containerMenu?.containerId != id
+            else -> false
+        }
+        if (stray) LeapDebug.log { "IGNORED stray container-close id=$id on ${screen?.javaClass?.simpleName} (menu id ${mc.player?.containerMenu?.containerId})" }
+        return stray
+    }
+
     /** A menu's items arrived: a held leap is clicked once its player's head is there. */
     @JvmStatic fun onContents() {
         if (queued != null) tryClick()
