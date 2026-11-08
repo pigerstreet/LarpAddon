@@ -49,6 +49,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     internal val instantOpen by ToggleSetting("Instant Open", true).withDescription("The leap menu opens the moment you right-click a leap, drawn from what's already known of your party, and can be clicked straight away; the leap you pick is clicked in the real menu the instant it arrives. Off: the menu opens when Hypixel sends it.").showIf { customLeapMenu.value }
 
     private val mapLeap by ToggleSetting("Map Leap", false).withDescription("Click a teammate on the dungeon map to leap to them.").showIf { customLeapMenu.value && DungeonMap.enabled && MapConfig.mapEnabled.value }
+    private val wheelLeap by ToggleSetting("Wheel Leap", false).withDescription("Shows all five players, yourself included, on a wheel, so everyone keeps their slot when you change class (upstream 4d3cbf6e). Map Leap takes priority when it is on.").showIf { customLeapMenu.value && ! mapLeap.value }
     private val mapLeapAfterBlood by ToggleSetting("After Blood Only", false).withDescription("Use the regular leap menu until the Blood opens, then switch to Map Leap.").showIf { customLeapMenu.value && mapLeap.value }
     private val mapLeapScale by SliderSetting("Map Leap Scale", 1.5f, 0.5f, 3f, 0.1f).showIf { customLeapMenu.value && mapLeap.value }
     val sorting by DropdownSetting("Leap Order", 0, arrayListOf("A-Z Class", "A-Z Name", "Odin Sorting", "Custom sorting", "No Sorting")).withDescription("How to sort the leap menu. /na leaporder to configure custom sorting.")
@@ -86,7 +87,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     private val inCoreColor = Color(0, 120, 0)
     private val inCoreBox = aabb(68, 106, 54, 42, 155, 119)
 
-    private fun leapBoxColor(player: DungeonPlayer, isHovered: Boolean) = when {
+    internal fun leapBoxColor(player: DungeonPlayer, isHovered: Boolean) = when {
         showLastDoorOpener.value && DungeonListener.lastDoorOpener == player -> if (isHovered) doorOpenerBgHover else doorOpenerBg
         tintDeadPlayers.value && player.isDead -> boxBg.lerp(Color.RED, 0.2f).let { if (isHovered) it.brighter() else it }
         highlightInCore.value && F7Listener.section.ordinal > 4 && inCoreBox.contains(
@@ -97,6 +98,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
         else -> if (isHovered) boxBgHover else boxBg
     }
+
+    internal val wheelLeapEnabled get() = customLeapMenu.value && wheelLeap.value && ! (mapLeapEnabled && ! LocationUtils.inBoss)
 
     internal val mapLeapEnabled get() = customLeapMenu.value && mapLeap.value && DungeonMap.enabled && MapConfig.mapEnabled.value && (! mapLeapAfterBlood.value || DungeonListener.bloodOpenTime != null)
 
@@ -169,6 +172,12 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
             if (mapLeapEnabled && ! LocationUtils.inBoss) {
                 renderMapLeap(event.context, event.mouseX, event.mouseY)
+                return@register
+            }
+
+            if (wheelLeapEnabled) {
+                WheelLeapRenderer.render(event.context, event.mouseX, event.mouseY)
+                LeapMenuApi.drawAfter(event.context)
                 return@register
             }
 
@@ -250,7 +259,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
             event.isCanceled = true
             // fork: a click on empty map space is taken too, not passed to the hidden chest slot under it
-            val i = (if (mapLeapEnabled && ! LocationUtils.inBoss) mapLeapHoveredIndex else getHoveredIndex()) ?: return@register
+            val i = (if (mapLeapEnabled && ! LocationUtils.inBoss) mapLeapHoveredIndex else if (wheelLeapEnabled) WheelLeapRenderer.hoveredIndex else getHoveredIndex()) ?: return@register
             triggerLeap(i)
         }
 

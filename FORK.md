@@ -1182,3 +1182,30 @@ confirmation. `OsuSkin.kt` is a new file and survives a rebase untouched; if a M
   borrow it.
 - Conflict notes: `noteOsuMiss` is called from `Terminal.click()` and `noteOsuHit` from `hoveredClick()`; keep both. The
   overlay now takes the grid `width` for the score.
+
+## Wheel Leap: upstream 4d3cbf6e's Wheel render mode, as a toggle
+
+Upstream 4d3cbf6e adds a `Wheel` entry to a new `Render Mode` dropdown (Default / Map / Wheel) and moves LeapMenu into a
+`leapmenu` package split into one renderer per mode. The fork keeps LeapMenu in one file with `Map Leap` as a toggle (the
+Leap Menu API and Engineer Client call into it), so only the wheel itself is ported:
+
+- `WheelLeapRenderer.kt` is a new file: five slots, yourself included, drawn with `drawAnnularSegment`. Default and Odin
+  sorting give each class its own slot; any other sorting fills the wheel in its order with you last.
+- `LeapMenu.kt`: a `Wheel Leap` toggle (off by default, hidden while `Map Leap` is on), `wheelLeapEnabled`, one branch in the
+  `ScreenEvent.PreRender` handler after the map branch, and the click handler reads `WheelLeapRenderer.hoveredIndex`.
+  `leapBoxColor` went from `private` to `internal`.
+- Not taken: the Render Mode dropdown (it would drop the saved `Map Leap` toggle), the package move and the Grid/Map renderer files.
+
+Notes for when this conflicts: keep the three one-line hooks in `LeapMenu.kt`; if upstream's `leapmenu` package arrives,
+take its `WheelLeapRenderer` and delete this file instead.
+
+## F7 Titles as HUD elements: upstream c41b463e + c2e42664 around the three-section terminal title
+
+Upstream makes the crystal, wither and lightning titles movable HUD elements (`F7 Titles`) next to `Terminal Titles`, replacing
+the packet-title and `RenderOverlayEvent` timer. Merged by hand on top of 256e2097: `F7Titles.kt` is upstream's file with the
+fork's three-section terminal title kept (`terminalLeft` / `terminalCenter` / `terminalRight`, each an upstream `Title`, drawn
+right-aligned / centred / left-aligned around `{progress}` by the `Terminal Titles` element; `formatTerminalTitle` still returns
+a `Triple`). The Storm enraged pling now plays from `showTitle` for every title, as upstream does.
+
+Notes for when this conflicts: take upstream's `F7 Titles` element and `Title` class whole, and keep only the three-section
+terminal fields, the `Triple` return of `formatTerminalTitle`, and the `Terminal Titles` draw block.
