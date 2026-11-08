@@ -1,12 +1,12 @@
 package com.github.noamm9.features.impl.floor7
 
 import com.github.noamm9.config.types.*
-import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
-import com.github.noamm9.utils.ChatUtils
+import com.github.noamm9.features.IFeatureWindow
+import com.github.noamm9.ui.utils.Resolution
+import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ChatUtils.unformattedText
-import com.github.noamm9.utils.ColorUtils
 import com.github.noamm9.utils.NumbersUtils.toFixed
 import com.github.noamm9.utils.dungeons.DungeonListener
 import com.github.noamm9.utils.location.LocationUtils.F7Phase
@@ -15,14 +15,13 @@ import com.github.noamm9.utils.location.LocationUtils.inBoss
 import com.github.noamm9.utils.render.Render2D.drawCenteredString
 import com.github.noamm9.utils.render.Render2D.drawString
 import com.github.noamm9.utils.render.RenderHelper.width
-import gg.essential.universal.UResolution
 import gg.essential.universal.USound
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket
 import net.minecraft.sounds.SoundEvents
 
-object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7 boss fight.") {
-    private val crystalTitles by ToggleSetting("Crystal Titles")
+object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7 boss fight."), IFeatureWindow {
+    private val crystalTitles by ToggleSetting("Crystal Titles").section("Boss")
     private val witherTitles by ToggleSetting("Wither Titles")
     private val lightningTimer by ToggleSetting("Lightning Timer")
 
@@ -36,27 +35,53 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
     private val enragedRegex = Regex("^⚠ (\\w+) is enraged! ⚠$")
     private val terminalRegex = Regex("(.+) (?:activated|completed) a (terminal|device|lever)! \\((\\d)/(\\d)\\)")
 
-    private var timerTime = 0L
+    // fork: the terminal title is three sections so {progress} always sits at the centre; text before it is
+    // right-aligned against it and text after it is left-aligned, whatever their lengths.
+    private val terminalLeft = Title()
+    private val terminalCenter = Title()
+    private val terminalRight = Title()
+    private val title = Title()
+    private var lightningTicks = 0L
     private var maxorDead = false
     private var goldorDead = false
     private var necronDead = false
     private var goldorStart = false
     private var necronStart = false
-    // fork: the terminal title is three sections so {progress} always sits at the centre; text before it is
-    // right-aligned against it and text after it is left-aligned, whatever their lengths.
-    private var terminalLeft = ""
-    private var terminalCenter = ""
-    private var terminalRight = ""
-    private var terminalTitleTimer = 0
 
     override fun init() {
         hudElement(
-            "Terminal Titles",
-            { terminalTitles.value },
-            { terminalCenter.isNotBlank() || terminalLeft.isNotBlank() || terminalRight.isNotBlank() },
+            "F7 Titles",
+            { crystalTitles.value || witherTitles.value || lightningTimer.value },
+            { title.text.isNotBlank() || lightningTicks > 0L },
             centered = { true }
         ) { ctx, example ->
-            val (left, center, right) = if (example) formatTerminalTitle(mc.user.name, "terminal", 6, 7) else Triple(terminalLeft, terminalCenter, terminalRight)
+            val text = when {
+                example -> when {
+                    crystalTitles.value -> "&3Crystal&r(${formatProgress(1, 2)})"
+                    witherTitles.value -> "&dMaxor Stunned!"
+                    else -> "&l&c5.4"
+                }
+
+                title.text.isNotBlank() -> title.text
+                else -> "&l&c${((lightningTicks - DungeonListener.currentTime) / 20.0).toFixed(1)}"
+            }
+
+            ctx.drawCenteredString(text, 0, 0)
+            return@hudElement text.width() to 9f
+        } defaults {
+            x = Resolution.width / 2f
+            y = Resolution.height * 0.51f
+            scale = 1.5f
+        }
+
+        hudElement(
+            "Terminal Titles",
+            { terminalTitles.value },
+            { terminalCenter.text.isNotBlank() || terminalLeft.text.isNotBlank() || terminalRight.text.isNotBlank() },
+            centered = { true }
+        ) { ctx, example ->
+            val (left, center, right) = if (example) formatTerminalTitle(mc.user.name, "terminal", 6, 7)
+            else Triple(terminalLeft.text, terminalCenter.text, terminalRight.text)
             val centerWidth = center.width()
             val leftWidth = left.width()
             val rightWidth = right.width()
@@ -64,6 +89,10 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             if (left.isNotBlank()) ctx.drawString(left, - centerWidth / 2f - leftWidth, 0)
             if (right.isNotBlank()) ctx.drawString(right, centerWidth / 2f, 0)
             return@hudElement (centerWidth + 2 * maxOf(leftWidth, rightWidth)) to 9f
+        } defaults {
+            x = Resolution.width / 2f
+            y = Resolution.height * 0.45f
+            scale = 1.5f
         }
 
         register<WorldChangeEvent> {
@@ -72,8 +101,14 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             necronDead = false
             goldorStart = false
             necronStart = false
-            timerTime = 0L
-            timerRenderer.unregister()
+            resetTitles()
+        }
+
+        register<TickEvent.Server> {
+            if (lightningTicks <= 0L || DungeonListener.currentTime < lightningTicks) return@register
+            lightningTicks = 0L
+            if (! lightningTimer.value) return@register
+            showTitle("&aStorm's Lightning Ended!")
         }
 
         register<ChatMessageEvent> {
@@ -103,19 +138,15 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
 
                         crystalRegex.find(text)?.destructured?.let { (min, max) ->
                             val progress = formatProgress(min.toInt(), max.toInt())
-                            ChatUtils.showTitle(subtitle = "&3Crystal&r($progress)")
+                            title.show("&3Crystal&r($progress)")
                             event.isCanceled = true
                             return@register
                         }
                     }
 
-                    enragedRegex.find(text)?.destructured?.component1()?.let { boss ->
+                    if (witherTitles.value) enragedRegex.find(text)?.destructured?.component1()?.let { boss ->
                         val color = when (boss) {
-                            "Storm" -> {
-                                USound.playSoundStatic(SoundEvents.NOTE_BLOCK_PLING, 0.25f, 1f)
-                                "&b"
-                            }
-
+                            "Storm" -> "&b"
                             "Maxor" -> "&5"
                             else -> ""
                         }
@@ -134,9 +165,9 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
                     val number = text.toIntOrNull() ?: return@register
                     event.isCanceled = true
 
-                    if (! timerRenderer.isActive && (number == 4 || number == 6)) {
-                        timerTime = DungeonListener.currentTime + (number * 1.35 * 20.0).toLong()
-                        timerRenderer.register()
+                    if (lightningTicks == 0L && (number == 4 || number == 6)) {
+                        lightningTicks = DungeonListener.currentTime + (number * 1.35 * 20.0).toLong()
+                        title.clear()
                     }
                 }
             }
@@ -164,37 +195,17 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
         }
     }
 
-    private val timerRenderer = EventBus.listener<RenderOverlayEvent> {
-        if (! enabled) return@listener
-        val timeLeft = (timerTime - DungeonListener.currentTime) / 20.0
-
-        if (timeLeft <= 0) {
-            this.listener.unregister()
-            showTitle("&aStorm's Lightning Ended!")
-            return@listener
-        }
-
-        val width = UResolution.scaledWidth
-        val height = UResolution.scaledHeight
-
-        event.context.drawCenteredString(
-            "&l&c${timeLeft.toFixed(1)}",
-            width / 2f,
-            height / 2f - height / 13f,
-            scale = 3f
-        )
+    override fun onDisable() {
+        super.onDisable()
+        resetTitles()
     }
 
-    private val terminalTitleTickListener = EventBus.listener<TickEvent.Start> {
-        if (! enabled) return@listener
-        if (terminalTitleTimer <= 0) {
-            listener.unregister()
-            terminalLeft = ""
-            terminalCenter = ""
-            terminalRight = ""
-        }
-
-        terminalTitleTimer -= 50
+    private fun resetTitles() {
+        title.clear()
+        terminalLeft.clear()
+        terminalCenter.clear()
+        terminalRight.clear()
+        lightningTicks = 0L
     }
 
     private fun handleTerminalTitle(title: String): Boolean {
@@ -216,11 +227,10 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
     }
 
     private fun showTerminalTitle(title: Triple<String, String, String>) {
-        terminalLeft = title.first
-        terminalCenter = title.second
-        terminalRight = title.third
-        terminalTitleTimer = (terminalTitleDuration.value.toDouble() * 1000).toInt()
-        terminalTitleTickListener.register()
+        val ticks = terminalTitleDuration.value.toDouble() * 20
+        terminalLeft.show(title.first, ticks)
+        terminalCenter.show(title.second, ticks)
+        terminalRight.show(title.third, ticks)
     }
 
     private fun formatTerminalTitle(name: String, type: String, min: Int, max: Int): Triple<String, String, String> {
@@ -255,12 +265,30 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
     }
 
     private fun showTitle(subtitle: String) {
-        ChatUtils.showTitle(subtitle = subtitle)
+        title.show(subtitle)
         USound.playSoundStatic(SoundEvents.NOTE_BLOCK_PLING, 0.25f, 1f)
     }
 
     private fun formatProgress(current: Int, max: Int): String {
         val minColor = if (current == max) "&b" else "&c"
         return "$minColor$current&r/&r&b$max&r"
+    }
+
+    private class Title {
+        var text = ""
+            private set
+
+        private var id = 0
+
+        fun show(text: String, ticks: Number = 40) {
+            this.text = text
+            val cid = ++ id
+            ThreadUtils.scheduledTask(ticks) { if (id == cid) this.text = "" }
+        }
+
+        fun clear() {
+            text = ""
+            id ++
+        }
     }
 }
