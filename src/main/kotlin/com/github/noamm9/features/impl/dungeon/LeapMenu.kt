@@ -45,7 +45,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     private val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
     /// fork: Instant Open, see InstantLeap.
     /// fork: a timeline of the leap menu in config/leap-debug.log, see LeapDebug
-    val debugLog by ToggleSetting("Leap Debug", true).withDescription("Writes what the leap menu does to config/leap-debug.log (right click, screens, keypresses, use-item packets), to find a menu that opens twice.").showIf { customLeapMenu.value }
+    val debugLog by ToggleSetting("Leap Debug", false).withDescription("Writes what the leap menu does to config/leap-debug.log (right click, screens, keypresses, use-item packets), to find a menu that opens twice.").showIf { customLeapMenu.value }
     internal val instantOpen by ToggleSetting("Instant Open", true).withDescription("The leap menu opens the moment you right-click a leap, drawn from what's already known of your party, and can be clicked straight away; the leap you pick is clicked in the real menu the instant it arrives. Off: the menu opens when Hypixel sends it.").showIf { customLeapMenu.value }
 
     private val mapLeap by ToggleSetting("Map Leap", false).withDescription("Click a teammate on the dungeon map to leap to them.").showIf { customLeapMenu.value && DungeonMap.enabled && MapConfig.mapEnabled.value }
@@ -270,7 +270,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
         }
 
         register<PacketEvent.Sent> {
-            if (event.packet is ServerboundUseItemPacket) LeapDebug.log { "SEND use-item held=${mc.player?.mainHandItem?.skyblockId} by ${LeapDebug.who()}" }
+            if (event.packet is ServerboundUseItemPacket) LeapDebug.log { mc.player?.mainHandItem?.skyblockId?.takeIf { it.contains("LEAP") }?.let { "SEND use-item held=$it by ${LeapDebug.who()}" } }
             if (event.packet !is ServerboundUseItemPacket) return@register
             val id = mc.player?.mainHandItem?.skyblockId
             if (id == "SPIRIT_LEAP" || id == "INFINITE_SPIRIT_LEAP") {
