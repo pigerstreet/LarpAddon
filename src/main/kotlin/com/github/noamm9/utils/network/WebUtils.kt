@@ -43,9 +43,14 @@ object WebUtils {
         // fork: connectTimeoutMillis only bounds TCP/TLS setup. A server that completes the
         // handshake then stops sending held the calling coroutine - and its entry in
         // sharedRequests - forever, which poisoned that URL for every later caller.
+        // fork: requestTimeoutMillis cancels the call from outside, and cancelling while a thread is still in pollConnect closes the
+        // socket under it: a fatal EXCEPTION_INVALID_HANDLE (0xc0000008) on Windows (hs_err 2026-11-05..08 on a lossy link, where a
+        // connect to api.hypixel.net tried a second address and was still connecting at the old 15 s). Connect and read stalls are
+        // now ended by OkHttp's own timeouts, which never close a socket from another thread; the request timeout is only the
+        // backstop for a server that keeps trickling data, and sits well above the several connect attempts a lossy link can need.
         install(HttpTimeout) {
-            connectTimeoutMillis = 10_000
-            requestTimeoutMillis = 15_000
+            connectTimeoutMillis = 6_000
+            requestTimeoutMillis = 90_000
             socketTimeoutMillis = 15_000
         }
         install(ContentNegotiation) { json(JsonUtils.json) }
