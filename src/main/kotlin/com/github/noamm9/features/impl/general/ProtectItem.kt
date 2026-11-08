@@ -194,6 +194,8 @@ object ProtectItem: Feature("Prevents dropping or selling important items via /n
             list.add(id)
             NotificationManager.push("&aProtection Added", "Now protecting $label.")
         }
+        // fork: written now, not only by the 5 minute timer and the shutdown hook, so a crash does not lose the change
+        this.data.save()
     }
 
     private enum class ProtectType { UUID, SkyblockID, Starred, RarityUpgraded, None, HypixelBullshit }

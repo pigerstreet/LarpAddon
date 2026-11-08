@@ -13,11 +13,12 @@ object WorldUtils {
     fun getStateAt(x: Int, y: Int, z: Int) = this.getStateAt(BlockPos(x, y, z))
     fun getBlockAt(pos: BlockPos) = getStateAt(pos).block
     fun getBlockAt(vec3: Vec3) = getBlockAt(BlockPos.containing(vec3))
-    fun getBlockAt(x: Number, y: Number, z: Number) = getBlockAt(BlockPos(x.toInt(), y.toInt(), z.toInt()))
+    // fork: containing() floors; toInt() truncated toward zero, one block off for a fractional negative coordinate (dungeons are at negative x and z)
+    fun getBlockAt(x: Number, y: Number, z: Number) = getBlockAt(BlockPos.containing(x.toDouble(), y.toDouble(), z.toDouble()))
 
     fun setBlockAt(pos: BlockPos, state: BlockState) = NoammAddons.mc.level?.setBlock(pos, state, 19)
 
-    fun isChunkLoaded(x: Number, z: Number) = getLoadedChunk(x.toInt() shr 4, z.toInt() shr 4) != null
+    fun isChunkLoaded(x: Number, z: Number) = getLoadedChunk(Math.floorDiv(Math.floor(x.toDouble()).toInt(), 16), Math.floorDiv(Math.floor(z.toDouble()).toInt(), 16)) != null
 
     fun getBlockEntityList(): List<BlockPos> {
         val player = NoammAddons.mc.player ?: return emptyList()

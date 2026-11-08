@@ -43,10 +43,15 @@ object ItemTooltip: Feature("Adds item information and controls to item tooltips
             field = value
         }
 
+    // fork: BEFORE_INIT fires again for the same screen on every window resize, and each time added another scroll listener, so a
+    // scroll was applied once more per resize. One registration per screen.
+    private val scrollRegistered: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
     override fun init() {
         ScreenEvents.BEFORE_INIT.register { _, screen, _, _ ->
             if (! enabled || ! scrollableTooltips.value) return@register
             val containerScreen = screen as? AbstractContainerScreen<*> ?: return@register
+            if (! scrollRegistered.add(containerScreen)) return@register
             ScreenMouseEvents.afterMouseScroll(containerScreen).register { _, _, _, _, verticalAmount, _ ->
                 if (containerScreen is ContainerScreen && StorageOverlay.activeFor(containerScreen) != null) return@register false
                 val hoveredSlot = (containerScreen as IAbstractContainerScreen).hoveredSlot ?: return@register false
