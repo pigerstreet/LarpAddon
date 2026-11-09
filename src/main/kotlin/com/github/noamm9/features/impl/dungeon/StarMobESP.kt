@@ -9,6 +9,7 @@ import com.github.noamm9.interfaces.IGlowingEntity
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.ChatUtils.formattedText
 import com.github.noamm9.utils.ChatUtils.removeFormatting
+import com.github.noamm9.utils.dungeons.map.utils.ScanUtils
 import com.github.noamm9.utils.equalsOneOf
 import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.utils.location.LocationUtils.inBoss
@@ -47,6 +48,7 @@ object StarMobESP: Feature(
     private val boxStyle by DropdownSetting("Box Style", 0, listOf("Outline", "Fill", "Filled Outline")).showIf { boxEsp.value }
     //#endif
 
+    private val fakeMiniRooms = setOf("Duncan", "Balcony", "Wizard", "Pit", "Waterfall", "Atlas", "Chambers", "Layers") // thanks clear sim
     /// upstream 383abb19: only the dungeon bat health values, so spirit sceptre bats are not highlighted
     private val batHealths = setOf(100f, 200f, 400f, 800f)
     private val starMobs = HashSet<Int>()
@@ -65,9 +67,12 @@ object StarMobESP: Feature(
             }
             else if (entity is Player) {
                 val name = mc.connection?.getPlayerInfo(entity.uuid)?.profile?.name ?: return@register
-                if (name.equalsOneOf("Shadow Assassin", "Lost Adventurer", "Diamond Guy", "King Midas")) {
-                    starMobs.add(entity.id)
-                }
+                if (! name.equalsOneOf("Shadow Assassin", "Lost Adventurer", "Diamond Guy", "King Midas")) return@register
+                val roomName = ScanUtils.getRoomFromPos(entity.position())?.name ?: return@register
+                if (roomName in fakeMiniRooms) return@register
+                if (roomName == "Stairs" && entity.y > 80) return@register
+
+                starMobs.add(entity.id)
             }
         }
 
