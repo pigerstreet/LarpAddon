@@ -67,7 +67,7 @@ object PartyFinder: Feature(), ICommandProvider {
     private val iqMessageChance by SliderSetting("IQ Message Chance", 20, 1, 100, 1, suffix = "%").withDescription("Chance that a joiner who meets the requirements gets a joke kick message.").showIf { autoKick.value && iqCheck.value }
     private val jokeIq by ToggleSetting("Joke: IQ", true).withDescription("IQ(83/140)").showIf { autoKick.value && iqCheck.value }
     private val jokeHeight by ToggleSetting("Joke: Height", true).withDescription("Height(5'3\"/5'10\")").showIf { autoKick.value && iqCheck.value }
-    private val jokeWeight by ToggleSetting("Joke: Weight", true).withDescription("Weight(41kg/60kg)").showIf { autoKick.value && iqCheck.value }
+    private val jokeWeight by ToggleSetting("Joke: Weight", true).withDescription("Weight(112kg/90kg)").showIf { autoKick.value && iqCheck.value }
     private val jokeNetworth by ToggleSetting("Joke: IRL Networth", true).withDescription("IRL Networth(\$312/\$50k)").showIf { autoKick.value && iqCheck.value }
     private val jokeRizz by ToggleSetting("Joke: Rizz", true).withDescription("Rizz(2/10)").showIf { autoKick.value && iqCheck.value }
     private val jokeAura by ToggleSetting("Joke: Aura", true).withDescription("Aura(-4210/10000)").showIf { autoKick.value && iqCheck.value }
@@ -77,7 +77,7 @@ object PartyFinder: Feature(), ICommandProvider {
         val pool = mutableListOf<() -> String>()
         if (jokeIq.value) pool.add { "IQ(${Random.nextInt(60, 100)}/140)" }
         if (jokeHeight.value) pool.add { val inches = Random.nextInt(56, 67); "Height(${inches / 12}'${inches % 12}\"/5'10\")" }
-        if (jokeWeight.value) pool.add { "Weight(${Random.nextInt(35, 53)}kg/60kg)" }
+        if (jokeWeight.value) pool.add { "Weight(${Random.nextInt(95, 141)}kg/90kg)" }
         if (jokeNetworth.value) pool.add { val nw = Random.nextInt(- 2000, 900); "IRL Networth(${if (nw < 0) "-" else ""}\$${abs(nw)}/\$50k)" }
         if (jokeRizz.value) pool.add { "Rizz(${Random.nextInt(0, 4)}/10)" }
         if (jokeAura.value) pool.add { "Aura(-${Random.nextInt(100, 9000)}/10000)" }
