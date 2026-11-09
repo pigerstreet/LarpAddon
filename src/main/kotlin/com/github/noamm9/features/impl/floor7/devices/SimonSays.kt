@@ -23,10 +23,7 @@ import com.github.noamm9.utils.render.world.RenderContext
 import net.minecraft.core.BlockPos
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.level.block.ButtonBlock
-import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock
-import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
 import java.util.*
@@ -138,9 +135,10 @@ object SimonSays: Feature("Simon Says Solver") {
             if (! autoStart.value) return@register
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
-            // fork: the clicks go to the button itself, not wherever the crosshair is, so a drifting aim can't turn the skip into one click
-            repeat(startClicks.value) {
-                ThreadUtils.scheduledTask(startDelay.value + it * startClickDelay.value) { mc.execute { clickStartButton() } }
+            if (PlayerUtils.getSelectionBlock() == startButton) repeat(startClicks.value) {
+                ThreadUtils.scheduledTask(startDelay.value + it * startClickDelay.value) {
+                    PlayerUtils.rightClick()
+                }
             }
         }
 
@@ -315,20 +313,6 @@ object SimonSays: Feature("Simon Says Solver") {
         stage = 0
         lastClick = 0
     }
-
-    //#if CHEAT
-    /** A right-click on the start button through the game's own block-use path, from where it is: no aim needed, reach still checked. */
-    private fun clickStartButton() {
-        val gameMode = mc.gameMode ?: return
-        val player = mc.player ?: return
-        val state = mc.level?.getBlockState(startButton) ?: return
-        if (state.block != Blocks.STONE_BUTTON) return
-        if (player.eyePosition.distanceToSqr(Vec3.atCenterOf(startButton)) > 25.0) return
-        val facing = state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING)
-        val hit = BlockHitResult(Vec3.atCenterOf(startButton).relative(facing, 0.4), facing, startButton, false)
-        gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit)
-    }
-    //#endif
 
     private fun reset() {
         serverTickListener.unregister()
