@@ -49,8 +49,9 @@ object SimonSays: Feature("Simon Says Solver") {
     private val triggerBot by ToggleSetting("Triggerbot", false).withDescription("Automatically clicks the correct button when you're aiming at it.").section("Auto")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
-    private val startDelay by SliderSetting("Start Delay", 6, 0, 40, 1).withDescription("Server ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
-    private val startClickDelay by SliderSetting("Start Click Delay", 3, 1, 25, 1).withDescription("Delay in server ticks between each start click.").showIf { autoStart.value }
+    private val startDelay by SliderSetting("Start Delay", 6, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
+    private val startClickDelay by SliderSetting("Start Click Delay", 3, 1, 25, 1).withDescription("Delay in ticks between each start click.").showIf { autoStart.value }
+    private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
 
     private val alertsEnabled by ToggleSetting("Alerts Enabled", true).section("Alerts")
@@ -135,10 +136,9 @@ object SimonSays: Feature("Simon Says Solver") {
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
             if (PlayerUtils.getSelectionBlock() == startButton) repeat(startClicks.value) {
-                // fork: server ticks, not client ticks: the server counts the clicks, and under lag the two drift apart
-                ThreadUtils.scheduledTaskServer(startDelay.value + it * startClickDelay.value) {
-                    PlayerUtils.rightClick()
-                }
+                val wait = startDelay.value + it * startClickDelay.value
+                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { PlayerUtils.rightClick() }
+                else ThreadUtils.scheduledTask(wait) { PlayerUtils.rightClick() }
             }
         }
 
