@@ -26,9 +26,6 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ButtonBlock
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
 import java.util.*
 
 object SimonSays: Feature("Simon Says Solver") {
@@ -52,7 +49,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val triggerBot by ToggleSetting("Triggerbot", false).withDescription("Automatically clicks the correct button when you're aiming at it.").section("Auto")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
-    private val startDelay by SliderSetting("Start Delay", 6, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
+    private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 3, 1, 25, 1).withDescription("Delay in ticks between each start click.").showIf { autoStart.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
@@ -90,24 +87,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private var ssBrokeUntil = 0L
     private var ssAlertText = "§c§l§nSS BROKE!"
 
-    // fork: Auto Start's debug log, in config/noammaddons of the instance, so a run can be sent in as a file
-    private val debugFile by lazy { mc.gameDirectory.toPath().resolve("config").resolve("noammaddons").resolve("ss-autostart-debug.log") }
-    private fun dbg(msg: String) {
-        runCatching {
-            val f = debugFile
-            if (Files.exists(f) && Files.size(f) > 1_000_000) Files.move(f, f.resolveSibling("ss-autostart-debug.old.log"), StandardCopyOption.REPLACE_EXISTING)
-            Files.writeString(f, "${java.time.LocalTime.now()} $msg" + System.lineSeparator(), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
-        }
-    }
-
-    //#if CHEAT
-    private fun dbgState() = "module=$enabled autoStart=${autoStart.value} clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} serverTicks=${serverTickClicks.value} phase=${LocationUtils.F7Phase} ping=${ServerUtils.averagePing}ms maxStage=$maxStage"
-    //#endif
-
     override fun init() {
-        //#if CHEAT
-        dbg("init: ${dbgState()}")
-        //#endif
         hudElement(
             name = "SS Broke Alert",
             enabled = { alertsEnabled.value && showTitle.value },
@@ -152,29 +132,13 @@ object SimonSays: Feature("Simon Says Solver") {
 
         //#if CHEAT
         register<ChatMessageEvent> {
-            val text = event.unformattedText
-            if (text.contains("Goldor: Who dares")) dbg("goldor line: matches=${text.matches(startRegex)} text='$text' ${dbgState()}")
             if (! autoStart.value) return@register
-            if (! text.matches(startRegex)) return@register
-            // fork: says what it did, so a missed skip can be told from a skip that never ran
-            if (LocationUtils.F7Phase != 3) {
-                dbg("stopped: phase is ${LocationUtils.F7Phase}, not 3")
-                return@register ChatUtils.modMessage("&7SS Auto Start: Goldor's line came, but the phase is ${LocationUtils.F7Phase}, not 3.")
-            }
-            val aimed = PlayerUtils.getSelectionBlock()
-            if (aimed != startButton) {
-                dbg("stopped: aimed at $aimed, not $startButton")
-                return@register ChatUtils.modMessage("&7SS Auto Start: not aimed at the start button (looking at ${aimed ?: "nothing"}).")
-            }
-            dbg("scheduling ${startClicks.value} clicks")
-            ChatUtils.modMessage("&7SS Auto Start: ${startClicks.value} clicks, the first in ${startDelay.value} ticks.")
-            val t0 = System.nanoTime()
-            repeat(startClicks.value) {
-                val n = it + 1
+            if (LocationUtils.F7Phase != 3) return@register
+            if (! event.unformattedText.matches(startRegex)) return@register
+            if (PlayerUtils.getSelectionBlock() == startButton) repeat(startClicks.value) {
                 val wait = startDelay.value + it * startClickDelay.value
-                val click = Runnable { dbg("click $n fired ${(System.nanoTime() - t0) / 1_000_000}ms after the line, looking at ${PlayerUtils.getSelectionBlock()}"); PlayerUtils.rightClick() }
-                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait, click)
-                else ThreadUtils.scheduledTask(wait, click)
+                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { PlayerUtils.rightClick() }
+                else ThreadUtils.scheduledTask(wait) { PlayerUtils.rightClick() }
             }
         }
 
@@ -336,14 +300,8 @@ object SimonSays: Feature("Simon Says Solver") {
         resetSolver()
     }
 
-    override fun onEnable() {
-        super.onEnable()
-        dbg("module enabled")
-    }
-
     override fun onDisable() {
         super.onDisable()
-        dbg("module disabled")
         resetSolver()
         reset()
     }
