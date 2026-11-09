@@ -133,9 +133,13 @@ object SimonSays: Feature("Simon Says Solver") {
         //#if CHEAT
         register<ChatMessageEvent> {
             if (! autoStart.value) return@register
-            if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
-            if (PlayerUtils.getSelectionBlock() == startButton) repeat(startClicks.value) {
+            // fork: says what it did, so a missed skip can be told from a skip that never ran
+            if (LocationUtils.F7Phase != 3) return@register ChatUtils.modMessage("&7SS Auto Start: Goldor's line came, but the phase is ${LocationUtils.F7Phase}, not 3.")
+            val aimed = PlayerUtils.getSelectionBlock()
+            if (aimed != startButton) return@register ChatUtils.modMessage("&7SS Auto Start: not aimed at the start button (looking at ${aimed ?: "nothing"}).")
+            ChatUtils.modMessage("&7SS Auto Start: ${startClicks.value} clicks, the first in ${startDelay.value} ticks.")
+            repeat(startClicks.value) {
                 val wait = startDelay.value + it * startClickDelay.value
                 if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { PlayerUtils.rightClick() }
                 else ThreadUtils.scheduledTask(wait) { PlayerUtils.rightClick() }
