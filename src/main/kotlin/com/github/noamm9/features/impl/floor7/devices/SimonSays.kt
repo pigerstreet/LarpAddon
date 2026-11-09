@@ -96,8 +96,7 @@ object SimonSays: Feature("Simon Says Solver") {
         runCatching {
             val f = debugFile
             if (Files.exists(f) && Files.size(f) > 1_000_000) Files.move(f, f.resolveSibling("ss-autostart-debug.old.log"), StandardCopyOption.REPLACE_EXISTING)
-            Files.writeString(f, "${java.time.LocalTime.now()} $msg
-", StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+            Files.writeString(f, "${java.time.LocalTime.now()} $msg" + System.lineSeparator(), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
         }
     }
 
