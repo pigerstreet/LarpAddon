@@ -49,9 +49,8 @@ object SimonSays: Feature("Simon Says Solver") {
     private val triggerBot by ToggleSetting("Triggerbot", false).withDescription("Automatically clicks the correct button when you're aiming at it.").section("Auto")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
-    // fork: the skip is 3 clicks within about 0.5 s, so they are one burst: a short wait for Goldor's line to settle (lag), then 1 tick apart
     private val startDelay by SliderSetting("Start Delay", 6, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
-    private val startClickDelay by SliderSetting("Start Click Delay", 1, 1, 25, 1).withDescription("Delay in ticks between each start click. The skip needs all clicks within about 0.5 s (10 ticks).").showIf { autoStart.value }
+    private val startClickDelay by SliderSetting("Start Click Delay", 3, 1, 25, 1).withDescription("Delay in ticks between each start click.").showIf { autoStart.value }
     //#endif
 
     private val alertsEnabled by ToggleSetting("Alerts Enabled", true).section("Alerts")
