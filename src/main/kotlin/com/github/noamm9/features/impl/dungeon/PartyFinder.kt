@@ -344,15 +344,19 @@ object PartyFinder: Feature(), ICommandProvider {
             autoKickFloor.value = event.floor - 1
             masterMode.value = event.masterMode
 
+            // fork: the time limit is kept per floor, so the note's time goes to the synced floor's own slider
+            // (a note with an absurd number is ignored instead of overflowing)
+            val limit = maximumSeconds.getValue((if (event.masterMode) "M" else "F") + event.floor)
             run {
                 val (minutes, tens, ones, minutesOnly) = pfTimeRegex.find(event.note.trim())?.destructured ?: return@run null
-                if (minutesOnly.isNotEmpty()) return@run minutesOnly.toInt() * 60
-                return@run minutes.toInt() * 60 + tens.toInt() * 10 + (ones.toIntOrNull() ?: 0)
-            }?.let(maximumSeconds::value::set)
+                if (minutesOnly.isNotEmpty()) return@run minutesOnly.toIntOrNull()?.takeIf { it < 1000 }?.times(60)
+                val m = minutes.toIntOrNull()?.takeIf { it < 1000 } ?: return@run null
+                return@run m * 60 + tens.toInt() * 10 + (ones.toIntOrNull() ?: 0)
+            }?.let { limit.value = it }
 
             if (autoKick.value) ChatUtils.modMessage(
                 "&eUpdated Auto Kick settings. (${
-                    (if (event.masterMode) "M" else "F") + event.floor + " " + formatTime(maximumSeconds.value * 1000)
+                    (if (event.masterMode) "M" else "F") + event.floor + " " + formatTime(limit.value * 1000)
                 })"
             )
         }

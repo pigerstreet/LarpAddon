@@ -158,9 +158,10 @@ object PartyUtils: ISelfInit {
             if (floorSlot.hoverName.string != "Select Floor") return@register
             if (noteSlot.hoverName.string != "Set Group Note") return@register
 
-            val isMaster = typeSlot.lore[3].removeFormatting().substringAfter("Currently Selected: ").startsWith("Master Mode")
-            val floor = floorSlot.lore[3].removeFormatting().substringAfter("Currently Selected: ").let { if (it[0] == 'E') 0 else it.substringAfter("Floor ").romanToDecimal() }
-            val note = noteSlot.lore[4].removeFormatting().substringBeforeLast(".")
+            // fork: a Group Builder item with shorter lore than expected is skipped instead of throwing on the client thread
+            val isMaster = (typeSlot.lore.getOrNull(3) ?: return@register).removeFormatting().substringAfter("Currently Selected: ").startsWith("Master Mode")
+            val floor = (floorSlot.lore.getOrNull(3) ?: return@register).removeFormatting().substringAfter("Currently Selected: ").let { if (it.isEmpty()) return@register else if (it[0] == 'E') 0 else it.substringAfter("Floor ").romanToDecimal() }
+            val note = (noteSlot.lore.getOrNull(4) ?: return@register).removeFormatting().substringBeforeLast(".")
 
             EventBus.post(PartyEvent.FinderGroupSettings(floor, isMaster, note))
         }
