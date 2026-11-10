@@ -87,7 +87,7 @@ object PartyFinder: Feature(), ICommandProvider {
     }
 
     private val dungeonGroupJoinRegex = Regex("^Party Finder > (\\w{1,16}) joined the dungeon group! \\((\\w+) Level (\\d+)\\)$")
-    private val kickedPlayers = mutableSetOf<String>()
+    private val kickedPlayers = Collections.synchronizedSet(HashSet<String>())
 
     /// fork: the optional non-word prefix lets a name another mod badged (NoFrills' block list) still match, so a blocked
     /// player gets stats, the missing-class count and the prefetch like everyone else
@@ -492,11 +492,16 @@ object PartyFinder: Feature(), ICommandProvider {
             return
         }
 
+        val profile = ProfileUtils.getProfile(name).getOrElse {
+            ChatUtils.modMessage("&9AutoKick &f> &cCouldn't check &e$name &c(${it.message?.take(60) ?: "lookup failed"}), not kicking")
+            return
+        }
+
         // fork: the kick reason names the floor the requirements were checked against, whatever the reason was
         var floorLabel = ""
         val reasons = mutableListOf<String>().apply {
-            val profile = ProfileUtils.getProfile(name).getOrNull() ?: return@apply
 
+        val reasons = mutableListOf<String>().apply {
             val dungeons = profile.dungeons
             floorLabel = effectiveFloorLabel
             val floor = floorLabel.drop(1).toInt()
