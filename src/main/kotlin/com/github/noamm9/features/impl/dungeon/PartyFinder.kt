@@ -38,12 +38,14 @@ object PartyFinder: Feature(), ICommandProvider {
     private val showMenuButton by ToggleSetting("Better PF Button", true).withDescription("Adds a button beside the Party Finder that opens the Better PF site's live F7/M7 party list as a screen. Clicking a party clicks it in the real menu when it is on the page you have open.")
 
     private val showMissingTooltip by ToggleSetting("Show Missing List", true).withDescription("Shows the list of missing classes at the bottom of the tooltip.").section("Tooltip")
-    private val showTooltipStats by MultiCheckboxSetting("Show Player Stats", mutableMapOf(
-        "Catacombs Level" to false,
-        "Total Secrets & Avg" to false,
-        "Magical Power" to false,
-        "PB Time" to false
-    )).withDescription("Shows player stats (Cata/Secrets/PB) in tooltip.")
+    private val showTooltipStats by MultiCheckboxSetting(
+        "Show Player Stats", mutableMapOf(
+            "Catacombs Level" to false,
+            "Total Secrets & Avg" to false,
+            "Magical Power" to false,
+            "PB Time" to false
+        )
+    ).withDescription("Shows player stats (Cata/Secrets/PB) in tooltip.")
 
     private val autoKick by ToggleSetting("Auto Kick", false).withDescription("Automatically kick players that don't meet requirements.").section("Auto Kick")
     // fork: kick against the floor actually queued in Party Finder (owner, 2026-10-23: never change the setting by hand)
@@ -90,6 +92,7 @@ object PartyFinder: Feature(), ICommandProvider {
     /// fork: the optional non-word prefix lets a name another mod badged (NoFrills' block list) still match, so a blocked
     /// player gets stats, the missing-class count and the prefetch like everyone else
     private val partyMembersRegex = Regex("^\\s*(?:[^\\w\\s]+\\s*)?(\\w{1,16}):?\\s+(Archer|Tank|Berserk|Healer|Mage)\\s*\\((\\d+)\\)\\s*$")
+    private val pfTimeRegex = Regex("(?<![\\w:.])(?:sub\\s*)?(?:(\\d+)[:.]?([0-5])([\\dx])|(\\d{1,2}))(?![\\w:]|\\.\\d)", RegexOption.IGNORE_CASE) // https://regex101.com/r/cFt0mB/1
     private val levelRequiredRegex = Regex("Dungeon Level Required:\\s*(\\d+)")
     private val floorRegex = Regex("Floor:\\s*Floor\\s+(\\w+)")
     private val selectedClassRegex = Regex("Currently Selected: (.+)")
@@ -335,6 +338,24 @@ object PartyFinder: Feature(), ICommandProvider {
         register<ContainerEvent.Close> { inPartyFinder = false; prefetchQueue.clear(); PfMenuFeed.close() }
 
         register<WorldChangeEvent> { kickedPlayers.clear() }
+
+        register<PartyEvent.FinderGroupSettings> {
+            if (event.floor !in 1 .. autoKickFloor.options.size) return@register
+            autoKickFloor.value = event.floor - 1
+            masterMode.value = event.masterMode
+
+            run {
+                val (minutes, tens, ones, minutesOnly) = pfTimeRegex.find(event.note.trim())?.destructured ?: return@run null
+                if (minutesOnly.isNotEmpty()) return@run minutesOnly.toInt() * 60
+                return@run minutes.toInt() * 60 + tens.toInt() * 10 + (ones.toIntOrNull() ?: 0)
+            }?.let(maximumSeconds::value::set)
+
+            if (autoKick.value) ChatUtils.modMessage(
+                "&eUpdated Auto Kick settings. (${
+                    (if (event.masterMode) "M" else "F") + event.floor + " " + formatTime(maximumSeconds.value * 1000)
+                })"
+            )
+        }
 
         register<ChatMessageEvent> {
             if (! autoKick.value && ! showJoinStats.value) return@register
