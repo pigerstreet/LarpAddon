@@ -48,9 +48,9 @@ object Secrets: Feature(), IFeatureWindow {
 
     //#if CHEAT
     private val lever by ToggleSetting("Lever").withDescription("Expand block Lever hitbox.").section("Secret Hitboxes")
-    private val leverSize by SliderSetting("Lever Hitbox Size", 0.78, 8.0 / 16.0, 1.0, 0.01).showIf { lever.value }
+    private val leverSize by SliderSetting("Lever Hitbox Size", 0.63, 8.0 / 16.0, 1.0, 0.01).showIf { lever.value }
     @JvmStatic val button by ToggleSetting("Button").withDescription("Expand button hitbox.")
-    private val buttonSize by SliderSetting("Button Hitbox Size", 0.78, 6.0 / 16.0, 1.0, 0.01).showIf { button.value }
+    private val buttonSize by SliderSetting("Button Hitbox Size", 0.5, 6.0 / 16.0, 1.0, 0.01).showIf { button.value }
     @JvmStatic val skull by ToggleSetting("Skulls").withDescription("Full block Skull hitbox.")
     @JvmStatic val mushroom by ToggleSetting("Mushroom").withDescription("Full block Mushroom hitbox.")
 
