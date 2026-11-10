@@ -23,7 +23,10 @@ import com.github.noamm9.utils.render.world.RenderContext
 import net.minecraft.core.BlockPos
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.level.block.ButtonBlock
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
 import java.util.*
@@ -135,10 +138,11 @@ object SimonSays: Feature("Simon Says Solver") {
             if (! autoStart.value) return@register
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
-            if (PlayerUtils.getSelectionBlock() == startButton) repeat(startClicks.value) {
+            // fork: a player standing in the crosshair no longer hides the button from the aim check
+            if (PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null) repeat(startClicks.value) {
                 val wait = startDelay.value + it * startClickDelay.value
-                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { PlayerUtils.rightClick() }
-                else ThreadUtils.scheduledTask(wait) { PlayerUtils.rightClick() }
+                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { startClick() }
+                else ThreadUtils.scheduledTask(wait) { startClick() }
             }
         }
 
@@ -313,6 +317,27 @@ object SimonSays: Feature("Simon Says Solver") {
         stage = 0
         lastClick = 0
     }
+
+    //#if CHEAT
+    /** fork: the start button under the crosshair when an entity (a player walking past) is what the crosshair hit, else null. */
+    private fun startButtonBehindEntity(): BlockHitResult? {
+        if (mc.hitResult?.type != HitResult.Type.ENTITY) return null
+        val p = mc.player ?: return null
+        val hit = p.pick(p.blockInteractionRange(), 1f, false) as? BlockHitResult ?: return null
+        return hit.takeIf { it.type == HitResult.Type.BLOCK && it.blockPos == startButton }
+    }
+
+    /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
+    private fun startClick() {
+        if (mc.hitResult?.type != HitResult.Type.ENTITY) return PlayerUtils.rightClick()
+        mc.execute {
+            val p = mc.player
+            val hit = startButtonBehindEntity()
+            if (p != null && hit != null) mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit)
+            else PlayerUtils.rightClick()
+        }
+    }
+    //#endif
 
     private fun reset() {
         serverTickListener.unregister()
