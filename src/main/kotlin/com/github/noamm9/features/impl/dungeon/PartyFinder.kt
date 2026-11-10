@@ -500,8 +500,6 @@ object PartyFinder: Feature(), ICommandProvider {
         // fork: the kick reason names the floor the requirements were checked against, whatever the reason was
         var floorLabel = ""
         val reasons = mutableListOf<String>().apply {
-
-        val reasons = mutableListOf<String>().apply {
             val dungeons = profile.dungeons
             floorLabel = effectiveFloorLabel
             val floor = floorLabel.drop(1).toInt()
