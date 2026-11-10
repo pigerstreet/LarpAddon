@@ -48,8 +48,8 @@ object StarMobESP: Feature(
     private val boxStyle by DropdownSetting("Box Style", 0, listOf("Outline", "Fill", "Filled Outline")).showIf { boxEsp.value }
     //#endif
 
-    private val fakeMiniRooms = setOf("Duncan", "Balcony", "Wizard", "Pit", "Waterfall", "Atlas", "Chambers", "Layers", "Perch") // thanks clear sim
     /// upstream 383abb19: only the dungeon bat health values, so spirit sceptre bats are not highlighted
+    private val fakeMiniRooms = setOf("Duncan", "Balcony", "Wizard", "Pit", "Waterfall", "Atlas", "Chambers", "Layers", "Perch", "Golden Oasis") // thanks clear sim
     private val batHealths = setOf(100f, 200f, 400f, 800f)
     private val starMobs = HashSet<Int>()
     private val checked = HashSet<Int>()
