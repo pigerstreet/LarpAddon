@@ -88,6 +88,18 @@ object SimonSays: Feature("Simon Says Solver") {
 
     private var startTick = 0L
 
+    // fork: Auto Start's debug log, config/noammaddons/ss-autostart-debug.log in the instance; every line is stamped, click lines carry ms since Goldor's line
+    private var lineAt = 0L
+    private val debugFile by lazy { mc.gameDirectory.toPath().resolve("config").resolve("noammaddons").resolve("ss-autostart-debug.log") }
+    @Synchronized private fun dbg(msg: String) {
+        runCatching {
+            val f = debugFile
+            if (java.nio.file.Files.exists(f) && java.nio.file.Files.size(f) > 1_000_000) java.nio.file.Files.move(f, f.resolveSibling("ss-autostart-debug.old.log"), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            val since = if (lineAt == 0L) "-" else "${(System.nanoTime() - lineAt) / 1_000_000}ms"
+            java.nio.file.Files.writeString(f, "${java.time.LocalTime.now()} [+$since] $msg${System.lineSeparator()}", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)
+        }
+    }
+
     /// fork: the SS BROKE title is a HUD element so it can be moved in the HUD editor.
     private var ssBrokeUntil = 0L
     private var ssAlertText = "§c§l§nSS BROKE!"
@@ -140,20 +152,32 @@ object SimonSays: Feature("Simon Says Solver") {
             if (! autoStart.value) return@register
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
+            lineAt = System.nanoTime()
+            dbg("goldor line: clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} tunedPing=${tunedPing.value} serverTicks=${serverTickClicks.value} avgPing=${ServerUtils.averagePing} curPing=${ServerUtils.currentPing} tps=${ServerUtils.tps} aim=${PlayerUtils.getSelectionBlock()}")
             // fork: a player standing in the crosshair no longer hides the button from the aim check
             if (PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null) repeat(startClicks.value) {
+                val n = it + 1
                 val wait = startDelay.value + it * startClickDelay.value
-                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait.roundToInt()) { startClick() }
-                else if (tunedPing.value == 0 && wait % 1f == 0f) ThreadUtils.scheduledTask(wait.toInt()) { startClick() }
+                if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait.roundToInt()) { startClick(n) }
+                else if (tunedPing.value == 0 && wait % 1f == 0f) ThreadUtils.scheduledTask(wait.toInt()) { startClick(n) }
                 else {
                     // fork: a whole-tick wait with no ping compensation stays on the client tick scheduler; a fractional click delay needs milliseconds
                     // the click reaches the server one ping later, so a lower ping than the tuned one needs a longer wait
                     // averagePing is the same rolling figure /na ping and Odin show; 0 until the first reading
                     val ping = ServerUtils.averagePing.takeIf { it > 0 } ?: tunedPing.value.toLong()
                     val shift = if (tunedPing.value > 0) tunedPing.value - ping else 0L
-                    ThreadUtils.setTimeout((wait * 50f + shift).toLong().coerceAtLeast(0L)) { mc.execute { startClick() } }
+                    val ms = (wait * 50f + shift).toLong().coerceAtLeast(0L)
+                    dbg("click $n scheduled in ${ms}ms (wait=$wait ticks, ping shift=${shift}ms)")
+                    ThreadUtils.setTimeout(ms) { mc.execute { startClick(n) } }
                 }
             }
+        }
+
+        // fork: the server's side of the story for the debug log: the start button and the first lantern, timed from Goldor's line
+        register<BlockChangeEvent> {
+            if (lineAt == 0L || System.nanoTime() - lineAt > 15_000_000_000L) return@register
+            if (event.pos == startButton) dbg("start button -> ${level.getBlockState(event.pos)}")
+            else if (event.pos in obsidians && event.newBlock == Blocks.SEA_LANTERN) dbg("device started: lantern at ${event.pos}")
         }
 
         register<TickEvent.Start> {
@@ -338,7 +362,8 @@ object SimonSays: Feature("Simon Says Solver") {
     }
 
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
-    private fun startClick() {
+    private fun startClick(n: Int) {
+        dbg("click $n fired ${(System.nanoTime() - lineAt) / 1_000_000}ms after the line, hit=${mc.hitResult?.type} aim=${PlayerUtils.getSelectionBlock()} ping=${ServerUtils.averagePing}")
         if (mc.hitResult?.type != HitResult.Type.ENTITY) return PlayerUtils.rightClick()
         mc.execute {
             val p = mc.player
