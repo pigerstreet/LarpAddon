@@ -54,6 +54,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4, 1, 25, 1).withDescription("Delay in ticks between each start click.").showIf { autoStart.value }
+    private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your ping is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
 
@@ -142,6 +143,11 @@ object SimonSays: Feature("Simon Says Solver") {
             if (PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null) repeat(startClicks.value) {
                 val wait = startDelay.value + it * startClickDelay.value
                 if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait) { startClick() }
+                else if (tunedPing.value > 0) {
+                    // fork: the click reaches the server one ping later, so a lower ping than the tuned one needs a longer wait
+                    val ping = mc.player?.let { p -> mc.connection?.getPlayerInfo(p.uuid)?.latency } ?: tunedPing.value
+                    ThreadUtils.setTimeout((wait * 50L + tunedPing.value - ping).coerceAtLeast(0L)) { mc.execute { startClick() } }
+                }
                 else ThreadUtils.scheduledTask(wait) { startClick() }
             }
         }
