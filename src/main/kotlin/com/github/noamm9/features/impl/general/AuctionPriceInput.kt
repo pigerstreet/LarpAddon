@@ -1,10 +1,7 @@
 package com.github.noamm9.features.impl.general
 
-import com.mojang.blaze3d.platform.InputConstants
-import com.github.noamm9.config.types.DropdownSetting
-import com.github.noamm9.config.types.MultiCheckboxSetting
-import com.github.noamm9.config.types.TextInputSetting
-import com.github.noamm9.config.types.ToggleSetting
+import com.github.noamm9.config.ConfigManager
+import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.ContainerEvent
 import com.github.noamm9.features.Feature
 import com.github.noamm9.init.NetworkLoop
@@ -17,6 +14,7 @@ import com.github.noamm9.utils.ChatUtils.unformattedText
 import com.github.noamm9.utils.Utils.send
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
 import com.github.noamm9.utils.render.Render2D.drawCenteredString
+import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
@@ -37,6 +35,7 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
     /// fork: the box opens pre-filled with this, so the default is "undercut the lowest BIN by 150k".
     private val defaultText by TextInputSetting("Default text", "150k").withDescription("What the price box starts with. In Undercut mode this is how much below the lowest BIN the price is set.")
     private val rememberTextPerMode by ToggleSetting("Remember Text Per Mode").withDescription("Remembers the text of Normal and Undercut mode separately instead of sharing one, so a value typed in one mode is not restored in the other. Needs Text in Remember Input").showIf { rememberInput["Text"] }
+    private val savedInputs by MapSetting<InputMode, String>("savedInputs").hidden()
 
     private val guiNames = setOf("Create BIN Auction", "Create Auction")
     private val confirmNames = setOf("Confirm BIN Auction", "Confirm Auction")
@@ -48,7 +47,6 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
     private var input = ""
     /// fork: with Remember Input > Text on, `input` is "" until something has been typed, which hid the default text.
     private var inputTyped = false
-    private val savedInputs = mutableMapOf<InputMode, String>()
 
     private fun separateTexts() = rememberTextPerMode.value && rememberInput["Text"]
 
@@ -141,7 +139,6 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
             addRenderableWidget(UIButton(centerX - 100, centerY + 35, 200, 20, getModeText()) { button ->
                 mode = if (mode == InputMode.NORMAL) InputMode.UNDERCUT else InputMode.NORMAL
                 button.message = Component.literal(getModeText())
-                // Edited text follows the user to the other mode, untouched text is swapped for that mode's own saved text
                 if (separateTexts() && input == loaded) {
                     input = savedInputs[mode !!].orEmpty()
                     loaded = input
@@ -199,6 +196,7 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
             ).send()
 
             onClose()
+            ThreadUtils.async(ConfigManager::save)
         }
 
         private fun recalculateValue() {
