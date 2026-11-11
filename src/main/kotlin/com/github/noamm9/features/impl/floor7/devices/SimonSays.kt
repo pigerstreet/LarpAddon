@@ -64,6 +64,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val sendRestartChat by ToggleSetting("Send Restart Chat", true).showIf { alertsEnabled.value }.withDescription("Sends a message in party chat when you restart the device")
     private val alertSound by ToggleSetting("Alert Sound", true).showIf { alertsEnabled.value }.withDescription("Plays a sound when the device fails")
     private val showTitle by ToggleSetting("Show Title", true).showIf { alertsEnabled.value }.withDescription("Shows a title when the device fails")
+    private val skipFailSpam by ToggleSetting("SS Skip Fail Spam", true).showIf { alertsEnabled.value }.withDescription("Spams SSRS in party chat when the skip fails: fewer than 3 lamps shown in the first second after the first one")
 
     private val deviceRegex = Regex("(.+) (activated|completed) a (terminal|device|lever)! \\((\\d)/(\\d)\\)")
     private val startRegex = Regex("^\\[BOSS] Goldor: Who dares trespass into my domain\\?$")
@@ -90,6 +91,11 @@ object SimonSays: Feature("Simon Says Solver") {
 
     // fork: Auto Start's debug log, config/noammaddons/ss-autostart-debug.log in the instance; every line is stamped, click lines carry ms since Goldor's line
     private var lineAt = 0L
+
+    // fork: skip-fail check state (armed by Goldor's line, started by the first lantern)
+    private var skipCheckArmed = false
+    private var skipCheckOn = false
+    private var skipLamps = 0
     private val debugFile by lazy { mc.gameDirectory.toPath().resolve("config").resolve("noammaddons").resolve("ss-autostart-debug.log") }
     @Synchronized private fun dbg(msg: String) {
         runCatching {
@@ -204,6 +210,28 @@ object SimonSays: Feature("Simon Says Solver") {
             sequenceLength = (solution.size).coerceAtMost(maxStage)
         }
 
+        // fork: a skip shows 3 lamps within about 0.8 s of the first (400 ms apart); a failed one shows the first and then nothing
+        // until you restart the device, so fewer than 3 lamps 1.1 s after the first one is a failed skip
+        register<BlockChangeEvent> {
+            if (event.pos !in obsidians || event.newBlock != Blocks.SEA_LANTERN) return@register
+            if (skipCheckArmed) {
+                skipCheckArmed = false
+                skipLamps = 0
+                skipCheckOn = true
+                ThreadUtils.setTimeout(1100) {
+                    mc.execute {
+                        skipCheckOn = false
+                        if (LocationUtils.F7Phase == 3 && skipLamps < 3 && alertsEnabled.value && skipFailSpam.value) {
+                            ChatUtils.sendCommand("pc " + List(32) { "SSRS" }.joinToString(" "))
+                            // a different count, so Hypixel's repeated-message filter does not drop it
+                            ChatUtils.sendCommand("pc " + List(30) { "SSRS" }.joinToString(" "))
+                        }
+                    }
+                }
+            }
+            if (skipCheckOn) skipLamps ++
+        }
+
         register<BlockChangeEvent> {
             if (event.pos != buttonCheckPos) return@register
             if (event.newBlock == Blocks.AIR) {
@@ -271,6 +299,8 @@ object SimonSays: Feature("Simon Says Solver") {
                 reset()
                 serverTickListener.register()
                 startTick = DungeonListener.currentTime
+                skipCheckArmed = true
+                skipCheckOn = false
                 return@register
             }
 
