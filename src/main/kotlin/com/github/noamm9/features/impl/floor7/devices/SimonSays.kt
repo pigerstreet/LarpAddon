@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.floor7.devices
 
+import com.github.noamm9.config.ConfigManager
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.*
@@ -56,6 +57,8 @@ object SimonSays: Feature("Simon Says Solver") {
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value }
+    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after three skips in a row they move a little earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
+    private val learned by SliderSetting("Learned Offset", 0, 0, 200, 1).withDescription("ms Auto Tune has added to the click wait. Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
 
@@ -161,7 +164,10 @@ object SimonSays: Feature("Simon Says Solver") {
             lineAt = System.nanoTime()
             dbg("goldor line: clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} tunedPing=${tunedPing.value} serverTicks=${serverTickClicks.value} avgPing=${ServerUtils.averagePing} curPing=${ServerUtils.currentPing} tps=${ServerUtils.tps} aim=${PlayerUtils.getSelectionBlock()}")
             // fork: a player standing in the crosshair no longer hides the button from the aim check
-            if (PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null) repeat(startClicks.value) {
+            val aimed = PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null
+            tuneRun = aimed && autoTune.value && tunedPing.value > 0 && ! serverTickClicks.value
+            clicksFired = 0
+            if (aimed) repeat(startClicks.value) {
                 val n = it + 1
                 val wait = startDelay.value + it * startClickDelay.value
                 if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait.roundToInt()) { startClick(n) }
@@ -171,7 +177,7 @@ object SimonSays: Feature("Simon Says Solver") {
                     // the click reaches the server one ping later, so a lower ping than the tuned one needs a longer wait
                     // averagePing is the same rolling figure /na ping and Odin show; 0 until the first reading
                     val ping = ServerUtils.averagePing.takeIf { it > 0 } ?: tunedPing.value.toLong()
-                    val shift = if (tunedPing.value > 0) tunedPing.value - ping else 0L
+                    val shift = if (tunedPing.value > 0) tunedPing.value + (if (autoTune.value) learned.value else 0) - ping else 0L
                     val ms = (wait * 50f + shift).toLong().coerceAtLeast(0L)
                     dbg("click $n scheduled in ${ms}ms (wait=$wait ticks, ping shift=${shift}ms)")
                     ThreadUtils.setTimeout(ms) { mc.execute { startClick(n) } }
@@ -221,6 +227,10 @@ object SimonSays: Feature("Simon Says Solver") {
                 ThreadUtils.setTimeout(1100) {
                     mc.execute {
                         skipCheckOn = false
+                        dbg("skip check: $skipLamps lamps -> ${if (skipLamps >= 3) "skipped" else "FAILED"}")
+                        //#if CHEAT
+                        if (LocationUtils.F7Phase == 3) tuneAfter(skipLamps >= 3)
+                        //#endif
                         if (LocationUtils.F7Phase == 3 && skipLamps < 3 && alertsEnabled.value && skipFailSpam.value) {
                             ChatUtils.sendCommand("pc " + List(32) { "SSRS" }.joinToString(" "))
                             // a different count, so Hypixel's repeated-message filter does not drop it
@@ -391,8 +401,33 @@ object SimonSays: Feature("Simon Says Solver") {
         return hit.takeIf { it.type == HitResult.Type.BLOCK && it.blockPos == startButton }
     }
 
+    // fork: Auto Tune state: this run's clicks were ours and timed in ms, how many have fired, skips in a row
+    private var tuneRun = false
+    private var clicksFired = 0
+    private var skipStreak = 0
+
+    /** fork: Auto Tune. A failed skip moves the clicks 15 ms later; three skips in a row move them 5 ms earlier. */
+    private fun tuneAfter(skipped: Boolean) {
+        if (! tuneRun || clicksFired < startClicks.value) return
+        tuneRun = false
+        val before = learned.value
+        if (! skipped) {
+            skipStreak = 0
+            learned.value = (before + 15).coerceAtMost(200)
+        }
+        else if (++ skipStreak >= 3) {
+            skipStreak = 0
+            learned.value = (before - 5).coerceAtLeast(0)
+        }
+        if (learned.value == before) return
+        ConfigManager.save()
+        dbg("auto tune: learned offset $before -> ${learned.value}ms")
+        ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "three skips in a row" else "skip failed"}, click offset ${learned.value}ms")
+    }
+
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
     private fun startClick(n: Int) {
+        clicksFired ++
         dbg("click $n fired ${(System.nanoTime() - lineAt) / 1_000_000}ms after the line, hit=${mc.hitResult?.type} aim=${PlayerUtils.getSelectionBlock()} ping=${ServerUtils.averagePing}")
         if (mc.hitResult?.type != HitResult.Type.ENTITY) return PlayerUtils.rightClick()
         mc.execute {
