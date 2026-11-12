@@ -27,6 +27,8 @@ object SlotBinding: Feature("Allows you to bind slots to hotbar slots for quick 
     private val drawLines by ToggleSetting("Draw Line", true).showIf { showBoundSlots.value }
     private val borderColor by ColorSetting("Border Color", Color.PINK, false).showIf { showBoundSlots.value && drawBorders.value }.section("Colors")
     private val lineColor by ColorSetting("Line Color", Color.WHITE, false).showIf { showBoundSlots.value && drawLines.value }
+    /// fork: the shift-click swap only runs from a slot that holds an item
+    private val skipEmpty by ToggleSetting("Skip Empty Slots", true).section("Swapping").withDescription("Shift-clicking an empty slot does not swap it with its bound slot; only a bound slot with an item in it does.")
     private val binds by MapSetting<Int, Int>("bindings")
 
     private var previousSlot: Int? = null
@@ -71,6 +73,7 @@ object SlotBinding: Feature("Allows you to bind slots to hotbar slots for quick 
             if (! isShiftDown || event.button != 0) return@register
 
             val boundPartner = binds[slotId] ?: binds.entries.find { it.value == slotId }?.key ?: return@register
+            if (skipEmpty.value && player.containerMenu.getSlot(slotId).item.isEmpty) return@register
             event.isCanceled = true
 
             val hotbarIndex = if (slotId in 36 .. 44) slotId - 36 else boundPartner - 36
