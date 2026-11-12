@@ -59,6 +59,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
     private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
     private val learned by SliderSetting("Learned Offset", 0, -60, 200, 1).withDescription("ms Auto Tune has added to the click wait, on top of a built-in base of 330 ms (the ping the first click is timed for). Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
+    private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { autoStart.value && autoTune.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
 
@@ -409,23 +410,27 @@ object SimonSays: Feature("Simon Says Solver") {
     /** fork: the ping the first click is timed for: a built-in 330 ms with Auto Tune (about 1082 ms at the server, about 10 ms above the accept edge measured at 175 ping), else Tuned Ping. */
     private fun basePing(): Long = if (autoTune.value) 330L else tunedPing.value.toLong()
 
-    /** fork: Auto Tune. A failed skip moves the clicks 10 ms later; four skips in a row move them 2 ms earlier. */
+    /**
+     * fork: Auto Tune. A failed skip moves the clicks 10 ms later. Until the first failure ever (the edge is not found yet)
+     * every two skips in a row move them 5 ms earlier; after it, every four skips move them 2 ms earlier.
+     */
     private fun tuneAfter(skipped: Boolean) {
         if (! tuneRun || clicksFired < startClicks.value) return
         tuneRun = false
         val before = learned.value
         if (! skipped) {
             skipStreak = 0
+            edgeFound.value = true
             learned.value = (before + 10).coerceAtMost(200)
         }
-        else if (++ skipStreak >= 4) {
+        else if (++ skipStreak >= (if (edgeFound.value) 4 else 2)) {
             skipStreak = 0
-            learned.value = (before - 2).coerceAtLeast(-60)
+            learned.value = (before - (if (edgeFound.value) 2 else 5)).coerceAtLeast(-60)
         }
         if (learned.value == before) return
         ConfigManager.save()
-        dbg("auto tune: learned offset $before -> ${learned.value}ms")
-        ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "four skips in a row" else "skip failed"}, click offset ${learned.value}ms")
+        dbg("auto tune: learned offset $before -> ${learned.value}ms (edge found: ${edgeFound.value})")
+        ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "skips in a row" else "skip failed"}, click offset ${learned.value}ms")
     }
 
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
