@@ -42,6 +42,9 @@ object InfoDisplay: Feature("Displays the system time, clicks per second, FPS, a
     private val cpsSeparatorColor by ColorSetting("CPS Separator Color", Color(170, 170, 170), false).showIf { cpsDisplay.value }
     private val cpsLabelColor by ColorSetting("CPS Label Color", Color(85, 255, 255), false).showIf { cpsDisplay.value && cpsLabelPosition.value != 2 }
 
+    private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+    private val clockFormatSeconds = DateTimeFormatter.ofPattern("HH:mm:ss")
+
     private val leftClicks = mutableListOf<Long>()
     private val rightClicks = mutableListOf<Long>()
 
