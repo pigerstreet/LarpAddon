@@ -57,8 +57,8 @@ object SimonSays: Feature("Simon Says Solver") {
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
-    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after three skips in a row they move a little earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
-    private val learned by SliderSetting("Learned Offset", 0, -60, 200, 1).withDescription("ms Auto Tune has added to the click wait, on top of a built-in base of 335 ms (the ping the first click is timed for). Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
+    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
+    private val learned by SliderSetting("Learned Offset", 0, -60, 200, 1).withDescription("ms Auto Tune has added to the click wait, on top of a built-in base of 330 ms (the ping the first click is timed for). Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     //#endif
 
@@ -406,26 +406,26 @@ object SimonSays: Feature("Simon Says Solver") {
     private var clicksFired = 0
     private var skipStreak = 0
 
-    /** fork: the ping the first click is timed for: a built-in 335 ms with Auto Tune (about 1090 ms at the server at 175 ping, just above the accept edge), else Tuned Ping. */
-    private fun basePing(): Long = if (autoTune.value) 335L else tunedPing.value.toLong()
+    /** fork: the ping the first click is timed for: a built-in 330 ms with Auto Tune (about 1082 ms at the server, about 10 ms above the accept edge measured at 175 ping), else Tuned Ping. */
+    private fun basePing(): Long = if (autoTune.value) 330L else tunedPing.value.toLong()
 
-    /** fork: Auto Tune. A failed skip moves the clicks 15 ms later; three skips in a row move them 5 ms earlier. */
+    /** fork: Auto Tune. A failed skip moves the clicks 10 ms later; four skips in a row move them 2 ms earlier. */
     private fun tuneAfter(skipped: Boolean) {
         if (! tuneRun || clicksFired < startClicks.value) return
         tuneRun = false
         val before = learned.value
         if (! skipped) {
             skipStreak = 0
-            learned.value = (before + 15).coerceAtMost(200)
+            learned.value = (before + 10).coerceAtMost(200)
         }
-        else if (++ skipStreak >= 3) {
+        else if (++ skipStreak >= 4) {
             skipStreak = 0
-            learned.value = (before - 5).coerceAtLeast(-60)
+            learned.value = (before - 2).coerceAtLeast(-60)
         }
         if (learned.value == before) return
         ConfigManager.save()
         dbg("auto tune: learned offset $before -> ${learned.value}ms")
-        ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "three skips in a row" else "skip failed"}, click offset ${learned.value}ms")
+        ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "four skips in a row" else "skip failed"}, click offset ${learned.value}ms")
     }
 
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
