@@ -19,6 +19,7 @@ object InfoDisplay: Feature("Displays the system time, clicks per second, FPS, a
 
     private val clockDisplay by ToggleSetting("Clock Display").section("Clock")
     private val seconds by ToggleSetting("Show Seconds").showIf { clockDisplay.value }
+    private val twelveHour by ToggleSetting("12 Hour Clock").showIf { clockDisplay.value }
     private val clockColor by ColorSetting("Clock Color", Color(255, 134, 0), false).showIf { clockDisplay.value }
 
     /// fork: `ofPattern` parses the pattern and builds a formatter behind it. This sat inside the hud
@@ -42,12 +43,15 @@ object InfoDisplay: Feature("Displays the system time, clicks per second, FPS, a
     private val cpsSeparatorColor by ColorSetting("CPS Separator Color", Color(170, 170, 170), false).showIf { cpsDisplay.value }
     private val cpsLabelColor by ColorSetting("CPS Label Color", Color(85, 255, 255), false).showIf { cpsDisplay.value && cpsLabelPosition.value != 2 }
 
+    private val clockFormat12 = DateTimeFormatter.ofPattern("h:mm a")
+    private val clockFormatSeconds12 = DateTimeFormatter.ofPattern("h:mm:ss a")
+
     private val leftClicks = mutableListOf<Long>()
     private val rightClicks = mutableListOf<Long>()
 
     override fun init() {
         hudElement("ClockDisplay", { clockDisplay.value }) { ctx, _ ->
-            val text = LocalTime.now().format(if (seconds.value) clockFormatSeconds else clockFormat)
+            val text = LocalTime.now().format(if (twelveHour.value) (if (seconds.value) clockFormatSeconds12 else clockFormat12) else if (seconds.value) clockFormatSeconds else clockFormat)
             ctx.drawString(text, 0, 0, clockColor.value)
             return@hudElement text.width() to 9
         }
