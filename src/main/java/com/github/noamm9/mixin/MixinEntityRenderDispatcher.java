@@ -3,6 +3,9 @@ package com.github.noamm9.mixin;
 import com.github.noamm9.event.EventBus;
 import com.github.noamm9.event.impl.CheckEntityRenderEvent;
 import com.github.noamm9.features.impl.visual.RenderOptimizer;
+import com.github.noamm9.interfaces.ITranslucentEntity;
+import com.github.noamm9.utils.render.TranslucentEntity;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -44,5 +47,17 @@ public class MixinEntityRenderDispatcher {
     public void redirectDisplayFireAnimation(SubmitNodeCollector instance, PoseStack poseStack, EntityRenderState entityRenderState, Quaternionf quaternionf, Operation<Void> original) {
         if (RenderOptimizer.INSTANCE.enabled && RenderOptimizer.getHideFireOnEntities().getValue()) return;
         original.call(instance, poseStack, entityRenderState, quaternionf);
+    }
+
+    // fork: DepthTestGlow's submit wrap is held with the rest of DepthTestGlow; finally so a throw cannot leave every
+    // later entity translucent
+    @WrapMethod(method = "submit")
+    private void beginTranslucentEntity(net.minecraft.client.renderer.entity.state.EntityRenderState renderState, net.minecraft.client.renderer.state.level.CameraRenderState camera, double x, double y, double z, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, Operation<Void> original) {
+        TranslucentEntity.opacity = ((ITranslucentEntity) renderState).noammaddons$getOpacity();
+        try {
+            original.call(renderState, camera, x, y, z, poseStack, submitNodeCollector);
+        } finally {
+            TranslucentEntity.opacity = 1f;
+        }
     }
 }
