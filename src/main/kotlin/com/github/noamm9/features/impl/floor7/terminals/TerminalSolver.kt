@@ -145,6 +145,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private var osuRingPos = 0f
     private var osuRingFrameAt = 0L
     private var osuRingRow = -1
+    private var osuRingRowAt = 0L
+    private const val OSU_RING_FADE_MS = 150f
     private var osuRingLastCur = -1
     private var osuRingDir = 0
     private var osuRingChangeAt = 0L
@@ -457,6 +459,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 val (x, y) = slotPos(handler.gridSize.first - 1 + row * 9)
                 // a new button row: the indicator restarts, so nothing is known about its direction yet
                 if (row != osuRingRow) {
+                    osuRingRowAt = now
                     osuRingDir = 0
                     osuRingLastCur = current
                     osuRingChangeAt = now
@@ -470,23 +473,26 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                     osuRingChangeAt = now
                 }
                 // shortcut: the next column is guessed from the last move; the first step of a row and the ends of the row hold still
-                val frac = ((now - osuRingChangeAt) / osuRingStepMs).coerceIn(0f, 1f)
-                val pos = if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) current + osuRingDir * frac else current.toFloat()
+                val frac = ((now - osuRingChangeAt) / osuRingStepMs).coerceIn(0f, 1.6f)
+                val pos = if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) (current + osuRingDir * frac).coerceIn(0f, (handler.gridSize.first - 2).toFloat()) else current.toFloat()
                 // fork: the prediction jumps whenever a server update lands early or stalls when it lands late (network jitter),
                 // so the ring is drawn from its own position: it moves at the step speed every frame and is pulled toward the
-                // prediction (time-based, so frame rate does not matter), never leaving the segment between the two columns.
+                // prediction (time-based, so frame rate does not matter); see the speed rule below.
                 val dt = (now - osuRingFrameAt).coerceIn(0L, 100L).toFloat()
                 osuRingFrameAt = now
                 if (row != osuRingRow) osuRingPos = pos
                 else {
                     val lastCol = (handler.gridSize.first - 2).toFloat()
-                    osuRingPos = (osuRingPos + osuRingDir * dt / osuRingStepMs).coerceIn(0f, lastCol)
-                    osuRingPos += (pos - osuRingPos) * (1f - exp(- dt / 80f))
-                    if (osuRingDir != 0 && current + osuRingDir in 0 until handler.gridSize.first - 1) osuRingPos = osuRingPos.coerceIn(minOf(current.toFloat(), current + osuRingDir.toFloat()), maxOf(current.toFloat(), current + osuRingDir.toFloat()))
+                    // fork: constant-speed motion that a server update only speeds up or slows down (never reverses, never waits at a
+                    // column): the ring was clamped to the segment between two columns and pulled to the prediction, so it stalled at the
+                    // end of a step when an update was late and jumped when one was early, which read as stages
+                    val behind = (pos - osuRingPos) * osuRingDir
+                    osuRingPos = (osuRingPos + osuRingDir * dt / osuRingStepMs * (1f + 1.5f * behind).coerceIn(0.4f, 1.8f)).coerceIn(0f, lastCol)
+                    if (osuRingDir == 0 || abs(pos - osuRingPos) > 1.5f) osuRingPos += (pos - osuRingPos) * (1f - exp(- dt / 80f))
                 }
                 osuRingDist = abs(osuRingPos - correct)
                 osuRingRow = row
-                ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha(200))
+                ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha((200 * ((now - osuRingRowAt) / OSU_RING_FADE_MS).coerceIn(0f, 1f)).toInt()))
             }
         }
 
