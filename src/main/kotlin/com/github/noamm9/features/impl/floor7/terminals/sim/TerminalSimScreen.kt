@@ -75,7 +75,10 @@ class TerminalSimScreen(private val sim: SimTerminal): Screen(Component.literal(
 
     fun click(click: TerminalClick) {
         if (isFirstClickDelay()) return
+        applyClick(click)
+    }
 
+    private fun applyClick(click: TerminalClick) {
         terminal.onSlotClick(click.slotId)
         clickedSlots.add(click)
         TerminalSolver.playClickSound()
