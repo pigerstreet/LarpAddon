@@ -222,7 +222,7 @@ object PartyFinder: Feature(), ICommandProvider {
     private val headSlots = setOf(
         10, 11, 12, 13, 14, 15, 16,
         19, 20, 21, 22, 23, 24, 25,
-        28, 29, 30, 31, 32, 33, 44
+        28, 29, 30, 31, 32, 33, 34, 44
     )
 
     /// fork: the Party Finder is gone without a Close event when the Better PF screen was over it (PartyFinderMenu.kt).
