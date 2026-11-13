@@ -64,7 +64,7 @@ object PartyFinder: Feature(), ICommandProvider {
             .showIf { autoKick.value && effectiveFloorLabel == label }.also { configSettings.add(it) }
     }
     private val minimumSecrets by SliderSetting("Minimum Secrets", 0, 0, 200, 1, suffix = "k").withDescription("Minimum secrets in thousands.").showIf { autoKick.value }
-    private val minimumMagicalPower by SliderSetting("Minimum MP", 0, 0, 3000, 10).withDescription("Minimum MP Set to 0 to disable. Skipped when Inventory API is off.").showIf { autoKick.value }
+    private val minimumMagicalPower by SliderSetting("Minimum MP", 0, 0, 3000, 10).withDescription("Minimum MP. Set to 0 to disable. Skipped when Inventory API is off.").showIf { autoKick.value }
     // fork: a joke kick message - a share of joiners who meet the requirements are told their IQ is too low, and stay
     private val iqCheck by ToggleSetting("IQ Check", false).withDescription("Sends a fake kick message in party chat for a made-up shortfall (IQ, height, weight, IRL networth...), e.g. IQ(83/140), to a random share of joiners who meet the requirements. Nobody is kicked for it.").showIf { autoKick.value }
     private val iqMessageChance by SliderSetting("IQ Message Chance", 20, 1, 100, 1, suffix = "%").withDescription("Chance that a joiner who meets the requirements gets a joke kick message.").showIf { autoKick.value && iqCheck.value }
