@@ -236,12 +236,22 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
         is StartWithTerminal -> autoStartWith.value
     }
 
+    // upstream 899de6c9: the random delay is rolled once per click, not on every check. Re-rolling on each check
+    // (several per tick) made the effective delay the minimum of many draws. Keyed on lastClickTime, so the next
+    // click rerolls without touching the click sites.
+    private var rolledDelay = 0
+    private var rolledFor = -1L
+
     private fun getDelay() = when {
         checkFcDelay() -> FIRST_CLICK_DELAY * 50
         randomDelay.value -> {
-            val min = minRandomDelay.value.coerceAtLeast(0)
-            val max = maxRandomDelay.value.coerceAtLeast(0)
-            if (min == max) min else MathUtils.gaussianRandom(minOf(min, max), maxOf(min, max))
+            if (rolledFor != lastClickTime) {
+                val min = minRandomDelay.value.coerceAtLeast(0)
+                val max = maxRandomDelay.value.coerceAtLeast(0)
+                rolledDelay = if (min == max) min else MathUtils.gaussianRandom(minOf(min, max), maxOf(min, max))
+                rolledFor = lastClickTime
+            }
+            rolledDelay
         }
 
         else -> autoDelay.value
