@@ -60,6 +60,11 @@ object Camera: Feature() {
         else -> if (disableCameraBobbing.value) 0f else cameraBobbing.value.toFloat()
     }
 
+    override fun onEnable() {
+        super.onEnable()
+        flashFullFright = true
+    }
+
     override fun init() {
         //#if LEGIT
         register<GameStartEvent> {
