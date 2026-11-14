@@ -76,7 +76,9 @@ object ServerTickFixer {
     private fun postTicks(count: Long) {
         if (count <= 0) return
         if (anchorGameTime != - 1L) postedTicks += count
-        mc.execute { repeat(count.toInt()) { EventBus.post(TickEvent.Server) } }
+        // fork: not before the player exists - a ping while the world loads would throw "tried to access player before
+        // it was loaded" out of every server tick listener that reads Shortcuts.player.
+        mc.execute { if (mc.player != null) repeat(count.toInt()) { EventBus.post(TickEvent.Server) } }
     }
 
     private fun reset() {
