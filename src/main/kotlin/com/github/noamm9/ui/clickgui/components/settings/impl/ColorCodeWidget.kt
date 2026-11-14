@@ -1,6 +1,5 @@
 package com.github.noamm9.ui.clickgui.components.settings.impl
 
-import net.minecraft.ChatFormatting
 import com.mojang.blaze3d.platform.InputConstants
 
 import com.github.noamm9.config.types.ColorCodeSetting
@@ -47,7 +46,7 @@ class ColorCodeWidget(config: ColorCodeSetting): Widget<ChatColor>(config) {
             val cellW = gridW / cols
             val gridY = y + 24f
             var hoveredName: String? = null
-            var hoveredColor: ChatFormatting? = null
+            var hoveredColor: ChatColor? = null
             ColorCodeSetting.COLORS.forEachIndexed { index, format ->
                 val col = index % cols
                 val row = index / cols
