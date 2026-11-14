@@ -2,6 +2,7 @@ package com.github.noamm9.features.impl.dungeon
 
 import com.github.noamm9.commands.CommandBuilder
 import com.github.noamm9.commands.NaCommand
+import com.github.noamm9.config.ConfigManager
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
@@ -343,18 +344,21 @@ object PartyFinder: Feature(), ICommandProvider {
 
         register<PartyEvent.FinderGroupSettings> {
             if (event.floor !in 1 .. autoKickFloor.options.size) return@register
+            val previousSettings = autoKickFloor.value to masterMode.value
             autoKickFloor.value = event.floor - 1
             masterMode.value = event.masterMode
 
             // fork: the time limit is kept per floor, so the note's time goes to the synced floor's own slider
             // (a note with an absurd number is ignored instead of overflowing)
             val limit = maximumSeconds.getValue((if (event.masterMode) "M" else "F") + event.floor)
+            val previousLimit = limit.value
             run {
                 val (minutes, tens, ones, minutesOnly) = pfTimeRegex.find(event.note.trim())?.destructured ?: return@run null
                 if (minutesOnly.isNotEmpty()) return@run minutesOnly.toIntOrNull()?.takeIf { it < 1000 }?.times(60)
                 val m = minutes.toIntOrNull()?.takeIf { it < 1000 } ?: return@run null
                 return@run m * 60 + tens.toInt() * 10 + (ones.toIntOrNull() ?: 0)
             }?.let { limit.value = it }
+            if (previousSettings != (autoKickFloor.value to masterMode.value) || limit.value != previousLimit) ConfigManager.save()
 
             if (autoKick.value) ChatUtils.modMessage(
                 "&eUpdated Auto Kick settings. (${
