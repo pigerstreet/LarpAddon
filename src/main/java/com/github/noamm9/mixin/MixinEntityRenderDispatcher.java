@@ -36,8 +36,9 @@ public class MixinEntityRenderDispatcher {
 
     //#if CHEAT
     @Inject(method = "shouldRender", at = @At("RETURN"), cancellable = true, order = 999)
-        //~ if <26.3 ', float partialTicks, CallbackInfoReturnable' -> ', CallbackInfoReturnable'
-    private <T extends Entity> void forceRenderZeroPing(T entity, Frustum culler, double camX, double camY, double camZ, float partialTicks, CallbackInfoReturnable<Boolean> cir) {
+        // fork: 26.2's shouldRender(Entity, Frustum, double, double, double) has no partialTicks parameter.
+        // The 26.3 branch adds it; this port targets 26.2 only.
+    private <T extends Entity> void forceRenderZeroPing(T entity, Frustum culler, double camX, double camY, double camZ, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValue()) return;
         if (com.github.noamm9.features.impl.misc.ZeroPingCamera.shouldForceRender(entity)) cir.setReturnValue(true);
     }
