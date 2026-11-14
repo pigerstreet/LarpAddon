@@ -44,4 +44,5 @@ object ColorUtils {
 
     val Color.mcColor get() = TextColor.fromRgb(rgb)
     fun Color.invert() = Color(255 - red, 255 - green, 255 - blue, alpha)
+    val Color.code get() = "§x" + (rgb and 0xFFFFFF).toString(16).padStart(6, '0')
 }

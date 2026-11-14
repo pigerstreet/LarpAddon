@@ -12,6 +12,7 @@ import com.github.noamm9.utils.ChatUtils.formattedText
 import com.github.noamm9.utils.ChatUtils.removeFormatting
 import com.github.noamm9.utils.NumbersUtils.romanToDecimal
 import com.github.noamm9.utils.NumbersUtils.toFixed
+import com.github.noamm9.utils.dungeons.enums.DungeonClass
 import com.github.noamm9.utils.items.ItemRarity
 import com.github.noamm9.utils.items.ItemUtils.lore
 import com.github.noamm9.utils.network.ProfileUtils
@@ -163,7 +164,8 @@ object PartyFinder: Feature(), ICommandProvider {
             /// the draw site had: the missing initials in declaration order, two to a line, blanks dropped.
             missingLines = if (! wantClasses) emptyList()
             else {
-                val missing = classNames.filterIndexed { i, _ -> classNamesPlain[i] !in found }.map { it.take(5) }
+                // the class colour comes from the ClassColors setting; the fork's per-head precompute is otherwise unchanged
+                val missing = classNamesPlain.filter { it !in found }.map { "${DungeonClass.fromName(it).code}&l${it.take(1)}" }
                 listOf(
                     missing.take(2).joinToString(""),
                     missing.drop(2).take(2).joinToString("")
