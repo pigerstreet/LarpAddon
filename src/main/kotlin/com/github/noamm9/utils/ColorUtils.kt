@@ -1,5 +1,6 @@
 package com.github.noamm9.utils
 
+import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.TextColor
 import java.awt.Color
 
@@ -42,6 +43,7 @@ object ColorUtils {
         }
     }
 
+    fun ChatFormatting.toColor(): Color = TextColor.fromLegacyFormat(this)?.value?.let(::Color) ?: Color.WHITE
     val Color.mcColor get() = TextColor.fromRgb(rgb)
     fun Color.invert() = Color(255 - red, 255 - green, 255 - blue, alpha)
     val Color.code get() = "§x" + (rgb and 0xFFFFFF).toString(16).padStart(6, '0')
