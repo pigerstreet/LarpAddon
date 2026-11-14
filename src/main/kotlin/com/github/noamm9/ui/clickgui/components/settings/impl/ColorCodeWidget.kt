@@ -1,5 +1,6 @@
 package com.github.noamm9.ui.clickgui.components.settings.impl
 
+import net.minecraft.ChatFormatting
 import com.mojang.blaze3d.platform.InputConstants
 
 import com.github.noamm9.config.types.ColorCodeSetting

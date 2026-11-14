@@ -1,6 +1,5 @@
 package com.github.noamm9.features.impl.misc
 
-import com.github.noamm9.compat.rotateCompat
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.features.Feature
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
@@ -30,7 +29,7 @@ object Tweaks: Feature("Small quality of life tweaks.") {
     @JvmStatic
     fun transformHead(poseStack: PoseStack, leftHand: Boolean) {
         poseStack.translate(0f, 0.11f, 0f)
-        poseStack.rotateCompat(Axis.YP.rotationDegrees(if (leftHand) - 225f else 225f))
+        poseStack.mulPose(Axis.YP.rotationDegrees(if (leftHand) - 225f else 225f))
         poseStack.scale(0.44f, 0.44f, 0.44f)
     }
 }

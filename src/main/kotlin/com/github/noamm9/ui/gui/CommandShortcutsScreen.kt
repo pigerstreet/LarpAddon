@@ -2,6 +2,7 @@
 
 package com.github.noamm9.ui.gui
 
+import com.mojang.blaze3d.platform.InputConstants
 import com.github.noamm9.features.impl.general.CommandShortcuts
 import com.github.noamm9.ui.clickgui.ClickGuiScreen
 import com.github.noamm9.ui.clickgui.components.settings.Style

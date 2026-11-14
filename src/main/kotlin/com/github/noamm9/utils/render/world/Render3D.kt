@@ -301,7 +301,7 @@ object Render3D {
 
         matrixStack.pushPose()
         matrixStack.translate(dx, dy, dz)
-        matrixStack.rotateCompat(camera.orientation)
+        matrixStack.mulPose(camera.orientation)
         matrixStack.scale(toScale, - toScale, toScale)
 
         val displayMode = if (phase) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
