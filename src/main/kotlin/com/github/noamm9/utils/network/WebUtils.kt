@@ -36,6 +36,10 @@ object WebUtils {
         engine {
             config {
                 fastFallback(false)
+                // fork: HTTP/2 reads each connection on its own "OkHttp <host>" thread and closes the socket from another
+                // thread when the connection fails, which is the same handle race: hs_err 2026-11-15 died in
+                // Http2Reader.readConnectionPreface on "OkHttp mowojang.matdoes.dev". HTTP/1.1 reads on the calling thread.
+                protocols(listOf(okhttp3.Protocol.HTTP_1_1))
                 dispatcher(okhttp3.Dispatcher(Executors.newCachedThreadPool { r -> Thread(r, "$MOD_NAME OkHttp").apply { isDaemon = true } }))
             }
         }
