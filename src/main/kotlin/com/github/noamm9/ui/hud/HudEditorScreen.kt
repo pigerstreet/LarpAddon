@@ -91,6 +91,9 @@ class HudEditorScreen: Screen(Component.literal("HudEditor")) {
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
         Resolution.push(graphics)
+        // fork: a config with no saved position for an element gets its default here too, so the editor shows the
+        // element where the game will draw it (see ConfigManager.applyPendingHudDefaults)
+        ConfigManager.applyPendingHudDefaults()
 
         val mX = Resolution.getMouseX(mouseX)
         val mY = Resolution.getMouseY(mouseY)

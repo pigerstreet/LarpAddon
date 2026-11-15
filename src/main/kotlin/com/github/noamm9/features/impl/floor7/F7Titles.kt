@@ -20,7 +20,6 @@ import gg.essential.universal.USound
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket
 import net.minecraft.sounds.SoundEvents
-import kotlin.math.roundToInt
 
 object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7 boss fight."), IFeatureWindow {
     private val crystalTitles by ToggleSetting("Crystal Titles").section("Boss")
@@ -313,8 +312,6 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
         witherTitle.show(subtitle)
         USound.playSoundStatic(SoundEvents.NOTE_BLOCK_PLING, 0.25f, 1f)
     }
-
-    private fun subtitleY() = Resolution.height / 2f - (Resolution.height * 0.056f).roundToInt() + (Resolution.height / 15.42f).roundToInt()
 
     private fun formatProgress(current: Int, max: Int): String {
         val minColor = if (current == max) "&b" else "&c"

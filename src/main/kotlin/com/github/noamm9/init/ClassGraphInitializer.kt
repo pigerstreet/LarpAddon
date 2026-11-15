@@ -77,6 +77,9 @@ class ClassGraphInitializer {
             // fork: a throwing HUD element must not leave Resolution pushed for the rest of the frame
             Resolution.push(event.context)
             try {
+                // fork: an element a config has no saved position for gets its default here, where Resolution's
+                // reference space is live (ConfigManager queues them; see its read())
+                ConfigManager.applyPendingHudDefaults()
                 FeatureManager.hudElements.forEach { if (it.toggle && it.shouldDraw) it.renderElement(event.context, false) }
             } finally {
                 Resolution.pop(event.context)

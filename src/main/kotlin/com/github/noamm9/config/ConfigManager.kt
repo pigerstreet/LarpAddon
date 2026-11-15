@@ -3,6 +3,7 @@ package com.github.noamm9.config
 import com.github.noamm9.NoammAddons
 import com.github.noamm9.features.FeatureManager
 import com.github.noamm9.init.types.ISelfInit
+import com.github.noamm9.ui.hud.HudElement
 import com.github.noamm9.utils.*
 import com.github.noamm9.utils.GsonUtils.gsonArray
 import com.github.noamm9.utils.GsonUtils.gsonObject
@@ -20,6 +21,9 @@ object ConfigManager: ISelfInit {
     private val selectedConfig = PogObject<String>("currentConfig", "default")
     private var configFile = FileHandler(getConfigs()[selectedConfig.get()] ?: defaultConfigFile)
     private const val VERSION = 1
+
+    /** The HUD elements upstream's F7 title split created; a saved (20, 20) for one means "never moved", see read(). */
+    private val SPLIT_TITLE_HUDS = setOf("Crystal Titles", "Wither Titles", "Lightning Timer", "Lightning Ended")
 
     override fun init() {
         ThreadUtils.addShutdownHook(::save)
@@ -154,6 +158,26 @@ object ConfigManager: ISelfInit {
         }
         // fork: a HUD element an update adds has no entry in an older config, and used to start at (20, 20) until the
         // editor's Reset was pressed - which moves every other element too. Give a new element its own default instead.
-        FeatureManager.hudElements.filter { it.name !in savedHuds }.forEach { it.defaults.invoke(it) }
+        // And the F7 title split (upstream 43f2e5cf) turned one element into five: a config saved between the split and
+        // this build carries the new ones at that (20, 20) companion default, which is not a position the owner chose -
+        // put those back on their own default too, so the split moves nothing he had.
+        // Deferred to the first frame the HUDs are drawn (applyPendingHudDefaults): a default is in Resolution's
+        // reference space, which is only refreshed when that space is pushed, so computing it here put a title at
+        // height * 0.51 of 540 on a 16:10 screen whose reference is 600 - 31 px above where Reset would have put it.
+        pendingHudDefaults.clear()
+        pendingHudDefaults += FeatureManager.hudElements.filter { hud ->
+            hud.name !in savedHuds ||
+                (hud.name in SPLIT_TITLE_HUDS && hud.x == HudElement.defaultX && hud.y == HudElement.defaultY && hud.scale == HudElement.defaultScale)
+        }
+    }
+
+    private val pendingHudDefaults = mutableListOf<HudElement>()
+
+    /** Applies the defaults queued by [read], once Resolution's reference space is live (the HUD draw path). */
+    fun applyPendingHudDefaults() {
+        if (pendingHudDefaults.isEmpty()) return
+        val pending = pendingHudDefaults.toList()
+        pendingHudDefaults.clear()
+        pending.forEach { it.defaults.invoke(it) }
     }
 }
