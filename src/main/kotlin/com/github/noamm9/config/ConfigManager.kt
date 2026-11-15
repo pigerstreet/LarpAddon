@@ -25,6 +25,9 @@ object ConfigManager: ISelfInit {
     /** The HUD elements upstream's F7 title split created; a saved (20, 20) for one means "never moved", see read(). */
     private val SPLIT_TITLE_HUDS = setOf("Crystal Titles", "Wither Titles", "Lightning Timer", "Lightning Ended")
 
+    /** The one HUD those four were split out of; its saved position is where the owner had them. */
+    private const val LEGACY_TITLE_HUD = "F7 Titles"
+
     override fun init() {
         ThreadUtils.addShutdownHook(::save)
         ThreadUtils.setTimeout(TimeUnit.MINUTES.toMillis(5)) {
@@ -147,10 +150,20 @@ object ConfigManager: ISelfInit {
         }
 
         val savedHuds = mutableSetOf<String>()
+        var legacyTitlePos: Triple<Float, Float, Float>? = null
         root.getAsJsonArray("hud")?.forEach { hudElement ->
             val hudObj = hudElement.asJsonObject
             val name = hudObj.get("name")?.asString ?: return@forEach
             savedHuds.add(name)
+            // fork: the F7 title split (upstream 43f2e5cf) renamed one HUD into four; where it was saved is where the
+            // owner had it, and the split has to put them back there rather than on some formula of ours.
+            if (name == LEGACY_TITLE_HUD) {
+                val x = hudObj.get("x")?.asFloat
+                val y = hudObj.get("y")?.asFloat
+                val scale = hudObj.get("scale")?.asFloat
+                if (x != null && y != null && scale != null) legacyTitlePos = Triple(x, y, scale)
+                return@forEach
+            }
             val hud = FeatureManager.getHudByName(name) ?: return@forEach
             hudObj.get("x")?.asFloat?.let { hud.x = it }
             hudObj.get("y")?.asFloat?.let { hud.y = it }
@@ -158,26 +171,32 @@ object ConfigManager: ISelfInit {
         }
         // fork: a HUD element an update adds has no entry in an older config, and used to start at (20, 20) until the
         // editor's Reset was pressed - which moves every other element too. Give a new element its own default instead.
-        // And the F7 title split (upstream 43f2e5cf) turned one element into five: a config saved between the split and
-        // this build carries the new ones at that (20, 20) companion default, which is not a position the owner chose -
-        // put those back on their own default too, so the split moves nothing he had.
+        // A config saved between the split and this build also carries the four new titles at that (20, 20) companion
+        // default, which is not a position the owner chose - and a saved "F7 Titles" position wins over any default,
+        // because that is literally where they were before the split.
         // Deferred to the first frame the HUDs are drawn (applyPendingHudDefaults): a default is in Resolution's
         // reference space, which is only refreshed when that space is pushed, so computing it here put a title at
         // height * 0.51 of 540 on a 16:10 screen whose reference is 600 - 31 px above where Reset would have put it.
         pendingHudDefaults.clear()
-        pendingHudDefaults += FeatureManager.hudElements.filter { hud ->
-            hud.name !in savedHuds ||
-                (hud.name in SPLIT_TITLE_HUDS && hud.x == HudElement.defaultX && hud.y == HudElement.defaultY && hud.scale == HudElement.defaultScale)
+        for (hud in FeatureManager.hudElements) {
+            val missing = hud.name !in savedHuds
+            val untouchedSplit = hud.name in SPLIT_TITLE_HUDS && hud.x == HudElement.defaultX && hud.y == HudElement.defaultY && hud.scale == HudElement.defaultScale
+            if (!missing && !untouchedSplit) continue
+            val legacy = legacyTitlePos?.takeIf { hud.name in SPLIT_TITLE_HUDS }
+            pendingHudDefaults += hud to
+                if (legacy == null) ({ h: HudElement -> h.defaults.invoke(h) })
+                else ({ h: HudElement -> h.x = legacy.first; h.y = legacy.second; h.scale = legacy.third })
         }
     }
 
-    private val pendingHudDefaults = mutableListOf<HudElement>()
+    /** A queued position: the element, and where it goes (its own defaults, or where the old combined title was). */
+    private val pendingHudDefaults = mutableListOf<Pair<HudElement, (HudElement) -> Unit>>()
 
-    /** Applies the defaults queued by [read], once Resolution's reference space is live (the HUD draw path). */
+    /** Applies the positions queued by [read], once Resolution's reference space is live (the HUD draw path). */
     fun applyPendingHudDefaults() {
         if (pendingHudDefaults.isEmpty()) return
         val pending = pendingHudDefaults.toList()
         pendingHudDefaults.clear()
-        pending.forEach { it.defaults.invoke(it) }
+        pending.forEach { (hud, apply) -> apply(hud) }
     }
 }
