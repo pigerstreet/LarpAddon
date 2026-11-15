@@ -4,7 +4,7 @@ import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.event.EventBus.register
 import com.github.noamm9.event.impl.RenderOverlayEvent
 import com.github.noamm9.init.types.ISelfInit
-import com.github.noamm9.utils.ChatUtils.addColor
+import com.github.noamm9.utils.ChatUtils.toComponent
 import com.github.noamm9.utils.ColorUtils
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.NumbersUtils.minus
@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.FormattedText
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.inventory.Slot
@@ -42,7 +41,7 @@ object Render2D: ISelfInit {
             visualOrderLanguage = language
         }
 
-        return visualOrderCache.getOrPut(this) { language.getVisualOrder(FormattedText.of(addColor())) }
+        return visualOrderCache.getOrPut(this) { language.getVisualOrder(toComponent()) }
     }
 
     override fun init() {

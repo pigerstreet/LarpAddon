@@ -8,7 +8,7 @@ import com.github.noamm9.features.impl.dungeon.map.DungeonMap
 import com.github.noamm9.features.impl.dungeon.map.MapConfig
 import com.github.noamm9.init.types.ISelfInit
 import com.github.noamm9.utils.ChatUtils
-import com.github.noamm9.utils.ChatUtils.addColor
+import com.github.noamm9.utils.ChatUtils.toComponent
 import com.github.noamm9.utils.dungeons.DungeonListener
 import com.github.noamm9.utils.dungeons.DungeonPlayer
 import com.github.noamm9.utils.dungeons.map.core.*
@@ -167,11 +167,11 @@ object ClearInfoUpdater: ISelfInit {
     }
 
     private fun createComponent(text: String, hoverText: String? = null): MutableComponent {
-        val comp = Component.literal(text.addColor())
+        val comp = text.toComponent()
 
         if (hoverText != null) {
             return comp.withStyle { s ->
-                s.withHoverEvent(HoverEvent.ShowText(Component.literal(hoverText.addColor())))
+                s.withHoverEvent(HoverEvent.ShowText(hoverText.toComponent()))
             }
         }
         return comp
