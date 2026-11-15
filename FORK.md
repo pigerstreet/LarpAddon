@@ -1209,3 +1209,25 @@ a `Triple`). The Storm enraged pling now plays from `showTitle` for every title,
 
 Notes for when this conflicts: take upstream's `F7 Titles` element and `Title` class whole, and keep only the three-section
 terminal fields, the `Triple` return of `formatTerminalTitle`, and the `Terminal Titles` draw block.
+
+## Party roster from the tab list
+
+The owner (2026-11-16): the Party HUD only updated after `/party list`. `PartyUtils` learns the roster from chat alone, so a
+party joined before the mod watched it, or a missed join/leave line, stayed wrong until `/pl`. `utils/PartyTabSync.kt` is a new
+file: once a second it reads the tab list's `Party: (n/m)` section and calls `PartyUtils.fromTab(count, names)`, a new
+`internal` function in `PartyUtils.kt` (one block after `sync()`). It adds members it does not know; it removes members only when
+the section is complete (as many names as its stated count, the player included) and never in a dungeon, where the section is
+the dungeon team and a disconnected member is still in the party. Roles are not in the tab list, so they still come from chat.
+
+Notes for when this conflicts: keep `fromTab` (it only calls `upsert`/`removeMember`); if upstream adds its own tab-list
+roster, drop `PartyTabSync.kt` and `fromTab` together.
+
+## HTTP/1.1 only
+
+`WebUtils.client` sets `protocols(listOf(Protocol.HTTP_1_1))` in the OkHttp engine config. HTTP/2 reads every connection on its
+own `OkHttp <host>` thread and closes the socket from another thread when the connection fails; under Pandora's AppContainer
+sandbox a socket closed while a thread polls it is a fatal `EXCEPTION_INVALID_HANDLE` (0xc0000008), not an IOException (hs_err
+2026-11-15, `Http2Reader.readConnectionPreface` on `OkHttp mowojang.matdoes.dev`). Same family as `fastFallback(false)` and the
+raised request timeout above. The websocket already ran on HTTP/1.1.
+
+Notes for when this conflicts: keep the one `protocols(...)` line inside the `engine { config { } }` block.
