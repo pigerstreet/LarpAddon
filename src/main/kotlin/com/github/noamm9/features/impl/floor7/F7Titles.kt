@@ -65,7 +65,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             return@hudElement text.width() to 9f
         } defaults {
             x = Resolution.width / 2f
-            y = subtitleY()
+            y = Resolution.height * 0.51f
             scale = 1.5f
         }
 
@@ -80,7 +80,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             return@hudElement text.width() to 9f
         } defaults {
             x = Resolution.width / 2f
-            y = subtitleY()
+            y = Resolution.height * 0.51f
             scale = 1.5f
         }
 
@@ -94,9 +94,11 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             ctx.drawCenteredString(text, 0, 0)
             return@hudElement text.width() to 9f
         } defaults {
+            // the lightning countdown lived inside the one "F7 Titles" element before the split, at its position and
+            // scale: keep that, so the split moves nothing the owner had.
             x = Resolution.width / 2f
-            y = Resolution.height / 2f - Resolution.height / 13f
-            scale = 3f
+            y = Resolution.height * 0.51f
+            scale = 1.5f
         }
 
         hudElement(
@@ -110,7 +112,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             return@hudElement text.width() to 9f
         } defaults {
             x = Resolution.width / 2f
-            y = subtitleY()
+            y = Resolution.height * 0.51f
             scale = 1.5f
         }
 

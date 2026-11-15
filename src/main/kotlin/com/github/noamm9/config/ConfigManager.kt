@@ -142,12 +142,18 @@ object ConfigManager: ISelfInit {
             }
         }
 
+        val savedHuds = mutableSetOf<String>()
         root.getAsJsonArray("hud")?.forEach { hudElement ->
             val hudObj = hudElement.asJsonObject
-            val hud = FeatureManager.getHudByName(hudObj.get("name")?.asString ?: return@forEach) ?: return@forEach
+            val name = hudObj.get("name")?.asString ?: return@forEach
+            savedHuds.add(name)
+            val hud = FeatureManager.getHudByName(name) ?: return@forEach
             hudObj.get("x")?.asFloat?.let { hud.x = it }
             hudObj.get("y")?.asFloat?.let { hud.y = it }
             hudObj.get("scale")?.asFloat?.let { hud.scale = it }
         }
+        // fork: a HUD element an update adds has no entry in an older config, and used to start at (20, 20) until the
+        // editor's Reset was pressed - which moves every other element too. Give a new element its own default instead.
+        FeatureManager.hudElements.filter { it.name !in savedHuds }.forEach { it.defaults.invoke(it) }
     }
 }
