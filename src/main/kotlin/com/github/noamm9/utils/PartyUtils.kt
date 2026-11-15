@@ -184,6 +184,16 @@ object PartyUtils: ISelfInit {
 
     fun sync() = ChatUtils.sendCommand("pl")
 
+    // fork: the tab list's Party section (PartyTabSync). Adds who is missing; drops who is gone only when the section
+    // is complete (its stated count, us included), so a cut-off widget never removes anybody, and never in a dungeon,
+    // where the section is the dungeon team and a member who disconnected is still in the party.
+    internal fun fromTab(count: Int, names: List<String>) {
+        if (names.isEmpty()) return
+        names.forEach { if (! isMember(it)) upsert(it, state = OnlineState.ONLINE) }
+        if (LocationUtils.inDungeon || names.size != count || names.none { it.same(self) }) return
+        partyMembers.filter { m -> names.none { it.same(m.name) } }.forEach { removeMember(it.name, PartyEvent.LeaveCause.LEFT) }
+    }
+
     private fun handleLine(text: String, formatted: String) {
         lineText = text
         lineFormatted = formatted
