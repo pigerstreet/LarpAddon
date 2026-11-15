@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentSerialization
+import net.minecraft.network.chat.MutableComponent
 
 object TextReplacer: AhoCorasick() {
     @JvmField @Volatile var ready = false
@@ -32,7 +33,11 @@ object TextReplacer: AhoCorasick() {
         return catch {
             val jsonElement = JsonParser.parseString(json)
             val result = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, jsonElement)
-            result.result().orElse(null)
+            result.result().orElse(null)?.unobfuscated()
         }
     }
+
+    /** fork (owner): a custom name's obfuscated (&k) characters are shown as themselves, not as shaking random glyphs. */
+    private fun Component.unobfuscated(): MutableComponent =
+        MutableComponent.create(contents).setStyle(style.withObfuscated(false)).also { c -> siblings.forEach { c.append(it.unobfuscated()) } }
 }
