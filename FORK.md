@@ -714,6 +714,16 @@ the existing `Show Title` toggle. `SS Started!` (after a break is fixed) uses th
 Notes for when this conflicts: keep upstream's code and re-add the `ssBrokeUntil` field, the `hudElement("SS Broke Alert")`
 block at the top of `init()` and the assignments where the two title calls were (`ssAlertText` + `ssBrokeUntil`).
 
+### The SS Broke message also spams SSRS
+
+`SimonSays.kt` spammed `SSRS` in party chat only when a skip was judged failed (fewer than three lamps in the first
+second). The owner wanted the device-break message to carry the same spam (owner, 2026-11-17), so the two lines now live
+in `spamSsrs()` and are sent both by the skip-fail check and by the break branch, the latter under `SS Break Alert` and
+`SS Skip Fail Spam`. The two lines keep different `SSRS` counts (32 and 30) because Hypixel's repeated-message filter
+drops an identical second line.
+
+Notes for when this conflicts: keep upstream's skip-fail block and re-add the `spamSsrs()` helper and its two call sites.
+
 ### Mask notices are HUD elements
 
 `MaskTimers.kt` showed the Proc and Ready notices with `ChatUtils.showTitle` (fixed spot) and drew the invulnerability

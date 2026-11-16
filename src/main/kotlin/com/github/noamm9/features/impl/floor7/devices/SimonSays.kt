@@ -68,7 +68,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val sendRestartChat by ToggleSetting("Send Restart Chat", true).showIf { alertsEnabled.value }.withDescription("Sends a message in party chat when you restart the device")
     private val alertSound by ToggleSetting("Alert Sound", true).showIf { alertsEnabled.value }.withDescription("Plays a sound when the device fails")
     private val showTitle by ToggleSetting("Show Title", true).showIf { alertsEnabled.value }.withDescription("Shows a title when the device fails")
-    private val skipFailSpam by ToggleSetting("SS Skip Fail Spam", true).showIf { alertsEnabled.value }.withDescription("Spams SSRS in party chat when the skip fails: fewer than 3 lamps shown in the first second after the first one")
+    private val skipFailSpam by ToggleSetting("SS Skip Fail Spam", true).showIf { alertsEnabled.value }.withDescription("Spams SSRS in party chat when the skip fails: fewer than 3 lamps shown in the first second after the first one. Also spams it when the device breaks, with the SS Broke message (owner, 2026-11-17)")
 
     private val deviceRegex = Regex("(.+) (activated|completed) a (terminal|device|lever)! \\((\\d)/(\\d)\\)")
     private val startRegex = Regex("^\\[BOSS] Goldor: Who dares trespass into my domain\\?$")
@@ -232,11 +232,7 @@ object SimonSays: Feature("Simon Says Solver") {
                         //#if CHEAT
                         if (LocationUtils.F7Phase == 3) tuneAfter(skipLamps >= 3)
                         //#endif
-                        if (LocationUtils.F7Phase == 3 && skipLamps < 3 && alertsEnabled.value && skipFailSpam.value) {
-                            ChatUtils.sendCommand("pc " + List(32) { "SSRS" }.joinToString(" "))
-                            // a different count, so Hypixel's repeated-message filter does not drop it
-                            ChatUtils.sendCommand("pc " + List(30) { "SSRS" }.joinToString(" "))
-                        }
+                        if (LocationUtils.F7Phase == 3 && skipLamps < 3 && alertsEnabled.value && skipFailSpam.value) spamSsrs()
                     }
                 }
             }
@@ -373,10 +369,23 @@ object SimonSays: Feature("Simon Says Solver") {
                 ssAlertText = "§c§l§nSS BROKE!"
                 ssBrokeUntil = System.currentTimeMillis() + AlertStyle.DURATION_MS
             }
-            if (sendChat.value) ChatUtils.sendCommand("pc SS Broke!")
+            if (sendChat.value) {
+                ChatUtils.sendCommand("pc SS Broke!")
+                // fork (owner, 2026-11-17): the break message carries the same SSRS spam a failed skip does
+                if (skipFailSpam.value) spamSsrs()
+            }
         }
 
         resetSolver()
+    }
+
+    /**
+     * fork: the party SSRS spam. Two lines with different word counts, because Hypixel's repeated-message
+     * filter drops an identical second line. Sent for a failed skip, and with the break message.
+     */
+    private fun spamSsrs() {
+        ChatUtils.sendCommand("pc " + List(32) { "SSRS" }.joinToString(" "))
+        ChatUtils.sendCommand("pc " + List(30) { "SSRS" }.joinToString(" "))
     }
 
     override fun onDisable() {
