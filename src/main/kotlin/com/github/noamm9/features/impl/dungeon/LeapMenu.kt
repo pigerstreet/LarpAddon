@@ -279,6 +279,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
         }
 
         register<PacketEvent.Sent> {
+            if (event.packet is ServerboundUseItemPacket) InstantLeap.noteUseItemSent()
             if (event.packet is ServerboundUseItemPacket) LeapDebug.log { mc.player?.mainHandItem?.skyblockId?.takeIf { it.contains("LEAP") }?.let { "SEND use-item held=$it by ${LeapDebug.who()}" } }
             if (event.packet !is ServerboundUseItemPacket) return@register
             val id = mc.player?.mainHandItem?.skyblockId

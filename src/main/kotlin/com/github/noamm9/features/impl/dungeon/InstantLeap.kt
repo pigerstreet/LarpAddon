@@ -49,13 +49,31 @@ object InstantLeap {
         if (! player.mainHandItem.skyblockId.containsOneOf("SPIRIT_LEAP", "INFINITE_SPIRIT_LEAP")) return false
         // Clicking someone does something else with it.
         if (mc.hitResult?.type == HitResult.Type.ENTITY || player.isUsingItem || player.isSpectator) return false
-        LeapDebug.log { "PRESS right click: opening the stand-in" }
+        val sent = useItemSends
         (mc as IMinecraft).`la$startUseItem`()
+        // startUseItem sends a ServerboundUseItemPacket only when the ITEM was used. A block that takes the click
+        // (a locked door, a chest, a lever, a terminal) answers with useItemOn instead, so no leap was used and no
+        // Spirit Leap menu is coming: opening the stand-in then only leaves a phantom menu to time out and print
+        // "The leap menu didn't open." for a click that was never a leap.
+        if (useItemSends == sent) {
+            LeapDebug.log { "PRESS right click: a block took it, no stand-in" }
+            useHeld = true
+            return true
+        }
+        LeapDebug.log { "PRESS right click: opening the stand-in" }
         useHeld = true
         shownAt = System.currentTimeMillis(); queued = null; dismissedAt = 0
         mc.gui.setScreen(Predicted(ChestMenu.sixRows(- 7, player.inventory)))
         return true
     }
+
+    /**
+     * `startUseItem` sent a ServerboundUseItemPacket, so the click reached the item rather than a block.
+     * Counted from LeapMenu's `PacketEvent.Sent` handler; `Connection.send` is synchronous inside
+     * `startUseItem`, so the delta is already visible when that call returns.
+     */
+    private var useItemSends = 0
+    @JvmStatic fun noteUseItemSent() { useItemSends++ }
 
     /** Set by the press that opened the stand-in; vanilla repeats a held right click every 4 ticks, which would reopen the menu once it closes. */
     private var useHeld = false
@@ -90,7 +108,7 @@ object InstantLeap {
         LeapDebug.log { "OPENED screen=${mc.gui.screen()?.javaClass?.simpleName} title='${(mc.gui.screen() as? AbstractContainerScreen<*>)?.title?.string}' queued=$queued dismissedAt=$dismissedAt" }
         val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
         if (screen is Predicted || ! screen.title.string.lowercase().containsOneOf("spirit leap", "teleport to player")) return
-        if (dismissedAt != 0L && System.currentTimeMillis() - dismissedAt < GIVE_UP_MAX_MS) {
+        if (dismissedAt != 0L && System.currentTimeMillis() - dismissedAt < DISMISSED_MS) {
             dismissedAt = 0
             mc.player?.closeContainer()
             return
@@ -171,17 +189,25 @@ object InstantLeap {
         // Closing a screen re-reads the physical button (MouseHandler.grabMouse), so a release is only seen with no screen up.
         if (useHeld && mc.gui.screen() == null && ! mc.options.keyUse.isDown) useHeld = false
         if (shownAt != 0L && mc.gui.screen() is Predicted && now - shownAt > giveUpMs()) {
+            LeapDebug.log { "GIVE UP stand-in: no real menu in ${now - shownAt}ms" }
             shownAt = 0; queued = null
             mc.gui.setScreen(null)
-            ChatUtils.modMessage("The leap menu didn't open.")
+            ChatUtils.modMessage("The leap menu didn't open (the server sent no menu).")
         }
         if (queued != null && now - queuedAt > GIVE_UP_MAX_MS) {
+            LeapDebug.log { "GIVE UP pick '$queued': no matching head in ${now - queuedAt}ms" }
             queued = null
-            ChatUtils.modMessage("The leap menu didn't open.")
+            ChatUtils.modMessage("The leap menu didn't open (its heads never came).")
         }
-        if (dismissedAt != 0L && now - dismissedAt > GIVE_UP_MAX_MS) dismissedAt = 0
+        if (dismissedAt != 0L && now - dismissedAt > DISMISSED_MS) dismissedAt = 0
     }
 
     private const val GIVE_UP_MIN_MS = 2000L
     private const val GIVE_UP_MAX_MS = 5000L
+    /**
+     * You closed the stand-in yourself (ESC): only a menu that is already on its way should be closed for
+     * you. Separate from [GIVE_UP_MAX_MS] so raising the give-up window cannot make an ESC swallow a leap
+     * menu that opens seconds later.
+     */
+    private const val DISMISSED_MS = 2000L
 }
