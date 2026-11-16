@@ -188,7 +188,8 @@ object PartyUtils: ISelfInit {
     // is complete (its stated count, us included), so a cut-off widget never removes anybody, and never in a dungeon,
     // where the section is the dungeon team and a member who disconnected is still in the party.
     internal fun fromTab(count: Int, names: List<String>) {
-        if (names.isEmpty()) return
+        // the tab widget lags the "left/disbanded" chat line by seconds; reading it then would re-add the old party
+        if (names.isEmpty() || (! isInParty && System.currentTimeMillis() - lastReset < 5000)) return
         names.forEach { if (! isMember(it)) upsert(it, state = OnlineState.ONLINE) }
         if (LocationUtils.inDungeon || names.size != count || names.none { it.same(self) }) return
         partyMembers.filter { m -> names.none { it.same(m.name) } }.forEach { removeMember(it.name, PartyEvent.LeaveCause.LEFT) }
@@ -425,7 +426,10 @@ object PartyUtils: ISelfInit {
         upsert(name, PartyRole.LEADER, OnlineState.ONLINE)
     }
 
+    @Volatile private var lastReset = 0L
+
     private fun reset() {
+        lastReset = System.currentTimeMillis()
         val wasInParty = isInParty
         val oldMembers = members.filterNot { it.same(self) }
         partyMembers = emptyList()

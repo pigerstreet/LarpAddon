@@ -1218,6 +1218,8 @@ file: once a second it reads the tab list's `Party: (n/m)` section and calls `Pa
 `internal` function in `PartyUtils.kt` (one block after `sync()`). It adds members it does not know; it removes members only when
 the section is complete (as many names as its stated count, the player included) and never in a dungeon, where the section is
 the dungeon team and a disconnected member is still in the party. Roles are not in the tab list, so they still come from chat.
+For 5 s after `reset()` (left, kicked, disbanded) `fromTab` ignores the tab while not in a party: the widget lags the chat line
+and would re-add the old party (deep review 2026-11-16).
 
 Notes for when this conflicts: keep `fromTab` (it only calls `upsert`/`removeMember`); if upstream adds its own tab-list
 roster, drop `PartyTabSync.kt` and `fromTab` together.
