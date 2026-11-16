@@ -145,10 +145,18 @@ object InstantLeap {
         shownAt = 0; queued = null
     }
 
-    /** How long the stand-in waits for the real menu: three of your pings and a bit, 0.8 to 3 s. */
+    /**
+     * How long the stand-in waits for the real menu: four of your pings and a bit, 2 to 5 s.
+     *
+     * It used to give up after 0.8-3 s, which is shorter than Hypixel often takes to answer a right
+     * click in a dungeon: the stand-in closed itself (the POV previews go with it, they are drawn only
+     * while the leap menu is up) and said "The leap menu didn't open.", and then the real menu arrived
+     * a moment later anyway. Waiting longer costs nothing when the menu is coming, and a stand-in that
+     * really never gets a menu is still closed.
+     */
     private fun giveUpMs(): Long {
         val ping = mc.player?.let { p -> mc.connection?.getPlayerInfo(p.uuid)?.latency } ?: 200
-        return (ping * 3L + 300).coerceIn(GIVE_UP_MIN_MS, GIVE_UP_MAX_MS)
+        return (ping * 4L + 600).coerceIn(GIVE_UP_MIN_MS, GIVE_UP_MAX_MS)
     }
 
     private var seenScreen: Any? = null
@@ -174,6 +182,6 @@ object InstantLeap {
         if (dismissedAt != 0L && now - dismissedAt > GIVE_UP_MAX_MS) dismissedAt = 0
     }
 
-    private const val GIVE_UP_MIN_MS = 800L
-    private const val GIVE_UP_MAX_MS = 3000L
+    private const val GIVE_UP_MIN_MS = 2000L
+    private const val GIVE_UP_MAX_MS = 5000L
 }
