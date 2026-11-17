@@ -121,8 +121,8 @@ object ChatUtils: ISelfInit {
         return if (outPos == len) this else String(out, 0, outPos)
     }
 
-    /// fork: no prefix, and so no leading space either
-    fun modMessage(msg: Any?) = chat(msg)
+    /// fork: no prefix, and so no leading space either; toComponent() keeps upstream's §xRRGGBB support
+    fun modMessage(msg: Any?) = chat("$msg".toComponent())
 
     fun debug(flag: String, msg: Any?) {
         if (NoammAddons.debugFlags.contains(flag)) modMessage(msg)
