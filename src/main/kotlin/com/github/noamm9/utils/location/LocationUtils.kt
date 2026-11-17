@@ -12,35 +12,24 @@ import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ChatUtils.removeFormatting
 import com.github.noamm9.utils.MathUtils.aabb
 import com.github.noamm9.utils.dungeons.DungeonListener
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket
+import net.minecraft.network.protocol.common.custom.BrandPayload
 import net.minecraft.network.protocol.game.*
+import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket
 import kotlin.jvm.optionals.getOrNull
 
 object LocationUtils: ISelfInit, Shortcuts {
-    /// fork: the handler below reads this for every packet the client receives, and it built a
-    /// lowercased copy of the server brand and scanned it each time - a few thousand throwaway strings
-    /// a second in a dungeon, in the hottest path the mod has. `serverBrand()` returns the connection's
-    /// own field, so the same instance comes back until the brand plugin message is handled again on a
-    /// new connection. The answer is worked out once per brand instance and reused; the expression it
-    /// caches is upstream's, unchanged, so the result is identical.
-    private var brandCache: String? = null
-    private var brandIsHypixel = false
-
-    @JvmStatic val onHypixel: Boolean
-        get() {
-            val brand = mc.player?.connection?.serverBrand() ?: return false
-            if (brand !== brandCache) {
-                brandCache = brand
-                brandIsHypixel = brand.lowercase().contains("hypixel")
-            }
-            return brandIsHypixel
-        }
+    /// fork: this used to be a getter caching the brand check per serverBrand() instance, because the
+    /// packet handler below reads it for every packet. Upstream now sets a plain field once per brand
+    /// payload (init below), which is the same once-per-brand cost with a cheaper read, so the cache is gone.
+    @JvmField var onHypixel = false
 
     @JvmField var inSkyblock = false
     @JvmField var world: WorldType? = null
     @JvmField var serverId: String? = null
     @JvmField var profileId: String? = null
 
-    @JvmField var inDungeon = false
+    inline val inDungeon get() = world == WorldType.Catacombs
     @JvmField var dungeonFloor: String? = null
     @JvmField var dungeonFloorNumber: Int? = null
     @JvmStatic val isMasterMode get() = dungeonFloor?.startsWith("M") == true
@@ -50,29 +39,36 @@ object LocationUtils: ISelfInit, Shortcuts {
     @JvmField var F7Phase: Int? = null
 
     override fun init() {
+        EventBus.register<PacketEvent.Received>(EventPriority.HIGHEST) {
+            if (event.packet is ClientboundCustomPayloadPacket) {
+                val payload = event.packet.payload() as? BrandPayload ?: return@register
+                onHypixel = payload.brand().lowercase().contains("hypixel")
+            }
+            else if (event.packet is ClientboundLoginFinishedPacket) onHypixel = false
+        }
+
         EventBus.register<MainThreadPacketReceivedEvent.Post>(EventPriority.HIGHEST) {
             if ("dev" in NoammAddons.debugFlags) return@register setDevModeValues()
             if (! onHypixel) return@register
 
-            if (event.packet is ClientboundPlayerInfoUpdatePacket) {
-                val actions = event.packet.actions()
-                if (actions.contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME) || actions.contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
-                    val area = event.packet.entries().find { it.displayName?.string?.startsWithOneOf("Area: ", "Dungeon: ") == true }?.displayName?.string ?: return@register
-                    world = WorldType.entries.firstOrNull { area.remove("Area: ", "Dungeon: ") == it.tabName }
-                }
+            if (event.packet is ClientboundSetDefaultSpawnPositionPacket) {
+                world = WorldType.entries.find { it.spawnPos == event.packet.respawnData().pos() }
+                ChatUtils.debug("spawnpos", "World Spawn: " + event.packet.respawnData().pos())
             }
             else if (event.packet is ClientboundSetPlayerTeamPacket) {
                 /// fork: hypixel draws its sidebar with teams, so this arrives many times a second in
                 /// every lobby and every dungeon, and it flattened both components to strings, joined
                 /// and stripped them and ran the lobby regex over the result every single time - to
                 /// reassign a server id it already had. Neither answer can change once it is known:
-                /// `serverId` belongs to the server and `inDungeon` only goes back to false on a world
-                /// change, which resets both. A blank capture does not count as known, because the
+                /// `serverId` belongs to the server and `dungeonFloor` only goes back to null on a world
+                /// change, which resets both. (Not `inDungeon`: that now comes from the spawn position and
+                /// is true before the floor line arrives, so stopping on it would skip the floor.)
+                /// A blank capture does not count as known, because the
                 /// group is `\w{0,6}` and so also matches nothing - the id can come back empty before
                 /// the scoreboard has finished rendering, and upstream leant on the next packet to
                 /// correct that, so the regex keeps running until it produces something.
                 val needServerId = serverId.isNullOrEmpty()
-                if (! needServerId && inDungeon) return@register
+                if (! needServerId && dungeonFloor != null) return@register
 
                 val prams = event.packet.parameters.getOrNull() ?: return@register
                 /// fork: the dungeon line is matched on the stripped text, never on the raw join.
@@ -85,8 +81,7 @@ object LocationUtils: ISelfInit, Shortcuts {
                 val text = (prams.playerPrefix.string + prams.playerSuffix.string).removeFormatting()
                 if (needServerId) lobbyRegex.find(text)?.groupValues?.get(1)?.let { serverId = it }
 
-                if (! inDungeon && text.contains("The Catacombs (") && ! text.contains("Queue")) {
-                    inDungeon = true
+                if (dungeonFloor == null && text.contains("The Catacombs (") && ! text.contains("Queue")) {
                     dungeonFloor = text.substringAfter("(").substringBefore(")")
                     dungeonFloorNumber = dungeonFloor?.lastOrNull()?.digitToIntOrNull() ?: 0
 
@@ -94,7 +89,7 @@ object LocationUtils: ISelfInit, Shortcuts {
                 }
             }
             else if (event.packet is ClientboundSetObjectivePacket) {
-                if (! inSkyblock) inSkyblock = onHypixel && event.packet.objectiveName == "SBScoreboard"
+                if (! inSkyblock) inSkyblock = event.packet.objectiveName == "SBScoreboard"
             }
         }
 
@@ -123,7 +118,6 @@ object LocationUtils: ISelfInit, Shortcuts {
 
     private fun reset() {
         inSkyblock = false
-        inDungeon = false
         dungeonFloor = null
         dungeonFloorNumber = null
         inBoss = false
@@ -135,8 +129,9 @@ object LocationUtils: ISelfInit, Shortcuts {
 
     private fun setDevModeValues() {
         if (mc.level == null || mc.player == null) return
+        onHypixel = true
+        world = WorldType.Catacombs
         inSkyblock = true
-        inDungeon = true
         dungeonFloor = "M7"
         dungeonFloorNumber = 7
         F7Phase = getPhase(player.y)
