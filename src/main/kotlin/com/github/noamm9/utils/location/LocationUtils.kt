@@ -19,9 +19,6 @@ import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket
 import kotlin.jvm.optionals.getOrNull
 
 object LocationUtils: ISelfInit, Shortcuts {
-    /// fork: this used to be a getter caching the brand check per serverBrand() instance, because the
-    /// packet handler below reads it for every packet. Upstream now sets a plain field once per brand
-    /// payload (init below), which is the same once-per-brand cost with a cheaper read, so the cache is gone.
     @JvmField var onHypixel = false
 
     @JvmField var inSkyblock = false

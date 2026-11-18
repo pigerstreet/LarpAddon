@@ -261,6 +261,11 @@ ran 208 times instead of 200,000 with the same answer every time.
 The two fields are read from the render thread as well (the debug hud), but a stale read only costs a
 recompute, and neither a reference nor a boolean can tear, so no lock is needed.
 
+**Retired 2026-11-18 (update-259).** Upstream 98d5b3bd turned `onHypixel` into a `@JvmField var` set once
+per `BrandPayload` (cleared on `ClientboundLoginFinishedPacket`). That is the same once-per-brand cost with
+a plain field read, so the fork's getter and its two cache fields were dropped and upstream's line is taken
+as is. Nothing to re-apply on a conflict here any more.
+
 ### The Livid cache is checked the right way round
 
 `LividSolver`'s tick handler meant to skip its entity scan while the right Livid is already cached, but
@@ -354,6 +359,14 @@ goes back to false on `WorldChangeEvent`, which resets both. A blank id does not
 capture group is `\w{0,6}`, which also matches nothing, so the id can come back empty before the
 scoreboard has rendered and upstream leant on the next packet to correct it. The regex therefore
 keeps running until it produces something, which is the behaviour upstream had.
+
+**Re-applied 2026-11-18 (update-259)** over upstream 98d5b3bd, which made `inDungeon` a getter over
+`world == WorldType.Catacombs` (world now comes from `ClientboundSetDefaultSpawnPositionPacket`) and gates
+the floor line on `dungeonFloor == null`. The early return now stops on `dungeonFloor != null`, not
+`inDungeon`: the spawn packet makes `inDungeon` true before the sidebar's floor line arrives, so stopping on
+it would skip the floor. `dungeonFloor` and `serverId` are both cleared in `reset()` on world change.
+Notes for when this conflicts: take upstream's block, then re-add the two lines (`needServerId` + early
+return on `dungeonFloor != null`) and the `if (needServerId)` guard on the regex.
 
 ### Teammate nametags stop being hidden when the feature stops hiding them
 
