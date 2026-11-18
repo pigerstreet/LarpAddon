@@ -131,7 +131,7 @@ object ProfileFallback {
             d.arr("goldenDragon")?.forEach { _ -> add(DungeonStats.PetSummary("GOLDEN_DRAGON", "LEGENDARY")) }
         }
         return DungeonStats(
-            favoriteArrow = "", selectedPower = "", abiphoneContacts = emptyList(), consumedRiftPrism = false,
+            favoriteArrow = "", selectedPower = "", abiphoneContacts = emptyList(),
             bloodMobsKilled = 0,
             dungeons = DungeonStats.DungeonData(
                 totalRuns = if (average > 0) Math.round(secrets / average).toInt() else 0,
@@ -169,7 +169,6 @@ object ProfileFallback {
             selectedPower = m.obj("accessory_bag_storage")?.str("selected_power").orEmpty(),
             abiphoneContacts = m.obj("nether_island_player_data")?.obj("abiphone")?.arr("active_contacts")
                 ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
-            consumedRiftPrism = m.obj("rift")?.obj("access")?.bool("consumed_prism") == true,
             // As Odin counts them: the Watcher's summoned undead, normal and master.
             bloodMobsKilled = ((kills?.num("watcher_summon_undead") ?: 0.0) + (kills?.num("master_watcher_summon_undead") ?: 0.0)).toInt(),
             dungeons = DungeonStats.DungeonData(
