@@ -41,6 +41,9 @@ object EventDispatcher: ISelfInit, Shortcuts {
 
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> EventBus.post(WorldChangeEvent) }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> EventBus.post(WorldChangeEvent) }
+        // fork: secret-item ids are per-session entity ids, so a reused id on the next server could suppress
+        // that run's first item secret through the dedup latch below.
+        EventBus.register<WorldChangeEvent> { lastId = null }
 
         ClientTickEvents.START_CLIENT_TICK.register { mc -> mc.level?.let { EventBus.post(TickEvent.Start) } }
         ClientTickEvents.END_CLIENT_TICK.register { mc -> mc.level?.let { EventBus.post(TickEvent.End) } }

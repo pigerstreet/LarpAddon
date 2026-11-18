@@ -15,6 +15,8 @@ object MapLeapRenderer: LeapMenuRenderer() {
 
     override fun render(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         Resolution.push(ctx)
+        // fork: a throw anywhere below must not leave Resolution (and the ~2x scale it applies) pushed
+        try {
 
         val sw = Resolution.width
         val sh = Resolution.height
@@ -61,7 +63,9 @@ object MapLeapRenderer: LeapMenuRenderer() {
             }
         }
 
-        Resolution.pop(ctx)
+        } finally {
+            Resolution.pop(ctx)
+        }
     }
 
     override fun getHoveredIndex() = hoveredIndex

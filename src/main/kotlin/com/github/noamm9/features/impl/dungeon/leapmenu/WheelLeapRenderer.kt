@@ -28,6 +28,9 @@ object WheelLeapRenderer: LeapMenuRenderer() {
 
     override fun render(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         Resolution.push(ctx)
+        // fork: a skin/texture throw while drawing must not leave Resolution and the scaled pose pushed
+        var posePushed = false
+        try {
         val userScale = (LeapMenu.scale.value.toFloat() / 100f) * 2.0f
         val centerX = Resolution.width / userScale / 2f
         val centerY = Resolution.height / userScale / 2f
@@ -38,6 +41,7 @@ object WheelLeapRenderer: LeapMenuRenderer() {
 
         val pose = ctx.pose()
         pose.pushMatrix()
+        posePushed = true
         pose.scale(userScale)
 
         hoveredIndex = null
@@ -80,8 +84,10 @@ object WheelLeapRenderer: LeapMenuRenderer() {
             ctx.drawCenteredString(status, centerX, centerY + 2f, player.clazz.color, scale = 0.8f)
         }
 
-        pose.popMatrix()
-        Resolution.pop(ctx)
+        } finally {
+            if (posePushed) ctx.pose().popMatrix()
+            Resolution.pop(ctx)
+        }
     }
 
     private fun wheelSlots(): Array<DungeonPlayer?> {

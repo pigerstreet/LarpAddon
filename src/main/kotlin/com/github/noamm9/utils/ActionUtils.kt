@@ -17,6 +17,9 @@ object ActionUtils: ISelfInit {
 
     private val actionQueue = PriorityBlockingQueue<Action>()
     @Volatile private var isBlocked = false
+    // fork: every blocking action arms a 5s fallback timer, and those timers outlive the action that armed
+    // them. Without a generation they fired during a later action and unblocked input seconds early.
+    @Volatile private var blockGen = 0
     private var processingJob: Job? = null
     private var running = false
     private val lock = Any()
@@ -55,7 +58,10 @@ object ActionUtils: ISelfInit {
                     null
                 }
             } ?: return
-            if (action.blockInput) ThreadUtils.setTimeout(5000) { isBlocked = false }
+            if (action.blockInput) {
+                val gen = ++blockGen
+                ThreadUtils.setTimeout(5000) { if (gen == blockGen) isBlocked = false }
+            }
             isBlocked = action.blockInput
             catch { action.block() }
             isBlocked = false
@@ -63,6 +69,7 @@ object ActionUtils: ISelfInit {
     }
 
     fun reset() = catch {
+        ++blockGen
         synchronized(lock) {
             actionQueue.clear()
             processingJob?.cancel()

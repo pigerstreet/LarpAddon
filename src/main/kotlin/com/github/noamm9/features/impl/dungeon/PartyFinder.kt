@@ -619,8 +619,13 @@ object PartyFinder: Feature(), ICommandProvider {
                     pendingFetches.add(key)
                     scope.launch {
                         fetchSemaphore.withPermit {
-                            ProfileUtils.getProfile(key)
-                            pendingFetches.remove(key)
+                            // fork: a throw or cancellation must still release the key, or the tooltip stays
+                            // stuck on "(Loading...)" for the rest of the session
+                            try {
+                                ProfileUtils.getProfile(key)
+                            } finally {
+                                pendingFetches.remove(key)
+                            }
                         }
                     }
                 }
