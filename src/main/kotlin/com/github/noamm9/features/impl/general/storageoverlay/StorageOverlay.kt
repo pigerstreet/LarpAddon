@@ -12,8 +12,6 @@ import com.github.noamm9.utils.ThreadUtils
 import com.github.noamm9.utils.catch
 import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.utils.network.NoammAPI
-import gg.essential.universal.UMinecraft
-import gg.essential.universal.wrappers.UPlayer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.minecraft.client.gui.screens.Screen
@@ -41,7 +39,7 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
     val storageNames by MapSetting<Int, String>("Custom Names")
 
     private val storageDir = File(mc.gameDirectory, "config/${NoammAddons.MOD_NAME}/storage").also(File::mkdirs)
-    private val dataFile get() = File(storageDir, dataProfile?.let { "${UPlayer.getUUID()}_$it.nbt" } ?: "${UPlayer.getUUID()}.nbt")
+    private val dataFile get() = File(storageDir, dataProfile?.let { "${mc.user.profileId}_$it.nbt" } ?: "${mc.user.profileId}.nbt")
     private var dataProfile: String? = null
     @Volatile var storageMenuData: SortedMap<StoragePage, NBTInventory?> = TreeMap()
     private val saveMutex = Mutex()
@@ -54,7 +52,7 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
 
     @JvmStatic
     fun activeFor(screen: ContainerScreen) = active?.takeIf { it.containerScreen === screen }
-    override fun isActive() = (UMinecraft.currentScreenObj as? ContainerScreen)?.let(::activeFor) != null
+    override fun isActive() = (mc.gui.screen() as? ContainerScreen)?.let(::activeFor) != null
 
     private val emptyStorageSlotItems = listOf(
         Blocks.STAINED_GLASS_PANE.red().asItem(),
@@ -68,12 +66,12 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
         // page-name feature); the fork added the registration of its own StorageOverlayHud
         // element, which upstream has no equivalent of. Dropping either would remove a feature.
         register<KeyboardEvent.KeyPressed>(EventPriority.HIGHEST) {
-            val screen = UMinecraft.currentScreenObj as? ContainerScreen ?: return@register
+            val screen = mc.gui.screen() as? ContainerScreen ?: return@register
             if (activeFor(screen)?.onNameKeyPressed(event.keyEvent) == true) event.isCanceled = true
         }
 
         register<KeyboardEvent.CharTyped>(EventPriority.HIGHEST) {
-            val screen = UMinecraft.currentScreenObj as? ContainerScreen ?: return@register
+            val screen = mc.gui.screen() as? ContainerScreen ?: return@register
             if (activeFor(screen)?.onNameCharTyped(event.charEvent) == true) event.isCanceled = true
         }
 
@@ -81,7 +79,7 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
 
         register<ContainerFullyOpenedEvent> {
             if (! LocationUtils.inSkyblock) return@register
-            val screen = UMinecraft.currentScreenObj as? ContainerScreen ?: return@register
+            val screen = mc.gui.screen() as? ContainerScreen ?: return@register
             if (screen.menu.containerId != event.windowId) return@register
             if (screen.title.unformattedText != event.title.unformattedText) return@register
             val menu = currentMenu ?: return@register
@@ -260,7 +258,7 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
         if (loaded) return
         loaded = true
         val profile = dataProfile
-        NoammAPI.getStorage(UPlayer.getUUID().toString()).onSuccess {
+        NoammAPI.getStorage(mc.user.profileId.toString()).onSuccess {
             if (profile != dataProfile) return@onSuccess
             val data = TreeMap<StoragePage, NBTInventory?>()
             it.enderchest.forEach { (i, stacks) -> data[StoragePage(i)] = NBTInventory(stacks) }

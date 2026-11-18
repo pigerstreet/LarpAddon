@@ -2,11 +2,11 @@ package com.github.noamm9
 
 import com.github.noamm9.init.ClassGraphInitializer
 import com.github.noamm9.utils.render.ItemRenderer
-import gg.essential.universal.UMinecraft
 import kotlinx.coroutines.*
 import me.owdding.dfu.item.MeowddingItemDfu
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry
+import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
@@ -29,7 +29,7 @@ object NoammAddons: ClientModInitializer {
         CoroutineExceptionHandler { _, e -> logger.warn("[$MOD_NAME] background task failed: $e") })
 
     @JvmField val logger = LoggerFactory.getLogger(MOD_NAME)
-    @JvmStatic val mc by lazy { UMinecraft.getMinecraft() }
+    @JvmStatic val mc by lazy { Minecraft.getInstance() }
     @JvmField var isLoaded = false
 
     @JvmField
@@ -37,7 +37,7 @@ object NoammAddons: ClientModInitializer {
         //#if CHEAT
         true
         //#else
-        //$false
+        //!false
         //#endif
     }
 

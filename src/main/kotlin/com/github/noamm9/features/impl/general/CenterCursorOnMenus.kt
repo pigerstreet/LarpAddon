@@ -9,7 +9,6 @@ import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import com.github.noamm9.features.impl.floor7.terminals.impl.Terminal
 import com.github.noamm9.mixin.IServerboundChatCommandPacket
 import com.github.noamm9.utils.location.LocationUtils
-import gg.essential.universal.UResolution
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket
 import org.lwjgl.glfw.GLFW
@@ -42,8 +41,8 @@ object CenterCursorOnMenus: Feature("Moves your cursor to the middle of the scre
 
     private fun seedNoFrills() {
         runCatching {
-            nfX?.setDouble(null, UResolution.windowWidth / 2.0)
-            nfY?.setDouble(null, UResolution.windowHeight / 2.0)
+            nfX?.setDouble(null, mc.window.screenWidth / 2.0)
+            nfY?.setDouble(null, mc.window.screenHeight / 2.0)
         }
     }
 
@@ -94,6 +93,6 @@ object CenterCursorOnMenus: Feature("Moves your cursor to the middle of the scre
 
     private fun center(now: Long) {
         lastCenteredAt = now
-        GLFW.glfwSetCursorPos(mc.window.handle(), UResolution.windowWidth / 2.0, UResolution.windowHeight / 2.0)
+        GLFW.glfwSetCursorPos(mc.window.handle(), mc.window.screenWidth / 2.0, mc.window.screenHeight / 2.0)
     }
 }

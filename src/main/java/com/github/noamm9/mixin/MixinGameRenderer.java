@@ -27,10 +27,12 @@ public class MixinGameRenderer {
         if (minecraft.options.damageTiltStrength().get() == 0) ci.cancel();
     }
 
+    //#if CHEAT
     @ModifyVariable(method = "renderLevel", at = @At("STORE"), name = "nauseaIntensity")
     public float zeroNauseaIntensity(float nauseaIntensity) {
         return Camera.INSTANCE.enabled && Camera.getDisableNausea().getValue() ? 0F : nauseaIntensity;
     }
+    //#endif
 
     // GETFIELD only: renderLevel also writes this field (it copies Options.bobView into the render state)
     @ModifyExpressionValue(method = {"renderLevel", "renderItemInHand"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;bobView:Z", opcode = Opcodes.GETFIELD))

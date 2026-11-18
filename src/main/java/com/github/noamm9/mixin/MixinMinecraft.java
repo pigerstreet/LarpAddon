@@ -9,7 +9,6 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.main.GameConfig;
@@ -18,22 +17,16 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.*;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-//#if LEGIT
-//$import com.github.noamm9.utils.render.LegitEntityVisibility;
-//#endif
+//~ if <26.3 'services.MinecraftServicesDiscoveryService' -> 'yggdrasil.YggdrasilAuthenticationService'
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
@@ -42,19 +35,13 @@ public abstract class MixinMinecraft {
     @Shadow @Nullable public ClientLevel level;
     @Shadow @Final private User user;
     @Shadow public abstract User getUser();
+
     @Inject(method = "startAttack", at = @At("HEAD"))
     private void onStartAttack(CallbackInfoReturnable<Boolean> cir) {
         InfoDisplay.addLeftClick();
     }
 
-    @Inject(
-        method = "handleKeybinds",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/Minecraft;startUseItem()V",
-            ordinal = 0
-        )
-    )
+    @Inject(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;startUseItem()V", ordinal = 0))
     private void onUseClick(CallbackInfo ci) {
         InfoDisplay.addRightClick();
     }
@@ -87,7 +74,8 @@ public abstract class MixinMinecraft {
             event = isLeftClick
                 ? new PlayerInteractEvent.LEFT_CLICK.AIR(itemStack)
                 : new PlayerInteractEvent.RIGHT_CLICK.AIR(itemStack);
-        } else {
+        }
+        else {
             event = switch (this.hitResult.getType()) {
                 case ENTITY -> {
                     Entity entity = ((EntityHitResult) this.hitResult).getEntity();
@@ -191,10 +179,12 @@ public abstract class MixinMinecraft {
     }
 
     @SuppressWarnings("ConstantValue")
-    @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;createUserApiService(Lcom/mojang/authlib/yggdrasil/YggdrasilAuthenticationService;Lnet/minecraft/client/main/GameConfig;)Lcom/mojang/authlib/minecraft/UserApiService;"))
-    private UserApiService onCreateUserApiService(YggdrasilAuthenticationService authService, GameConfig config, Operation<UserApiService> original) {
+        //~ if <26.3 'services/MinecraftServicesDiscoveryService' -> 'yggdrasil/YggdrasilAuthenticationService'
+    @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;createUserApiService(Lcom/mojang/authlib/services/MinecraftServicesDiscoveryService;Lnet/minecraft/client/main/GameConfig;)Lcom/mojang/authlib/minecraft/UserApiService;"))
+        //~ if <26.3 'MinecraftServicesDiscoveryService ' -> 'YggdrasilAuthenticationService '
+    private UserApiService onCreateUserApiService(MinecraftServicesDiscoveryService discoveryService, GameConfig config, Operation<UserApiService> original) {
         String token = user.getAccessToken();
-        if (token == null || token.equals("0") || token.equals("FabricMC")) return original.call(authService, config);
-        return authService.createUserApiService(token);
+        if (token == null || token.equals("0") || token.equals("FabricMC")) return original.call(discoveryService, config);
+        return discoveryService.createUserApiService(token);
     }
 }

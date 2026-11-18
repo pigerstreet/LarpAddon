@@ -4,10 +4,15 @@ import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
 
-// Upstream's copy also has an `invokeCreate` invoker for its depth-test glow feature, which this fork does not carry.
 @Mixin(RenderType.class)
 public interface IRenderType {
+    @Invoker("create")
+    static RenderType invokeCreate(String name, RenderSetup state) {
+        throw new AssertionError();
+    }
+    
     @Accessor("state")
     RenderSetup getState();
 }

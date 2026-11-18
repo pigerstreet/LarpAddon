@@ -5,14 +5,23 @@ plugins {
 }
 
 configure<LoomGradleExtensionAPI> {
-    accessWidenerPath.set(file("src/main/resources/${findProperty("mod_id")}.accesswidener"))
+    val runFolder = rootProject.file("run/")
+
+    accessWidenerPath.set(rootProject.file("src/main/resources/${findProperty("mod_id")}.accesswidener"))
 
     runs {
         val clientRun = named("client")
         val serverRun = named("server")
 
-        clientRun.configure { generateRunConfig.set(false) }
-        serverRun.configure { generateRunConfig.set(false) }
+        clientRun.configure {
+            runDirectory.set(runFolder)
+            generateRunConfig.set(false)
+        }
+
+        serverRun.configure {
+            runDirectory.set(runFolder)
+            generateRunConfig.set(false)
+        }
 
         val sourceSets = the<SourceSetContainer>()
         val mainSourceSet = sourceSets.named("main").get()
@@ -22,7 +31,7 @@ configure<LoomGradleExtensionAPI> {
         maybeCreate("cheatClient").apply {
             inherit(clientRun.get())
             displayName.set("Cheat Client")
-            runDirectory.set(file("run/"))
+            runDirectory.set(runFolder)
             sourceSet.set(mainSourceSet.name)
             generateRunConfig.set(false)
         }
@@ -30,7 +39,7 @@ configure<LoomGradleExtensionAPI> {
         maybeCreate("cheatClientPreprocessed").apply {
             inherit(clientRun.get())
             displayName.set("Cheat Client (Preprocessed)")
-            runDirectory.set(file("run/"))
+            runDirectory.set(runFolder)
             sourceSet.set(cheatSourceSet.name)
             generateRunConfig.set(false)
         }
@@ -38,7 +47,7 @@ configure<LoomGradleExtensionAPI> {
         maybeCreate("legitClientPreprocessed").apply {
             inherit(clientRun.get())
             displayName.set("Legit Client (Preprocessed)")
-            runDirectory.set(file("run/"))
+            runDirectory.set(runFolder)
             sourceSet.set(legitSourceSet.name)
             generateRunConfig.set(false)
         }

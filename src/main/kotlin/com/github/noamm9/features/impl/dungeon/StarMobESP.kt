@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.dungeon
 
+import com.github.noamm9.compat.Enderman
 import com.github.noamm9.config.types.ColorSetting
 import com.github.noamm9.config.types.DropdownSetting
 import com.github.noamm9.config.types.ToggleSetting
@@ -21,16 +22,13 @@ import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.ambient.Bat
 import net.minecraft.world.entity.boss.wither.WitherBoss
 import net.minecraft.world.entity.decoration.ArmorStand
-import net.minecraft.world.entity.monster.EnderMan
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 import java.awt.Color
 
 object StarMobESP: Feature(
     "Highlights all starred mobs in a dungeon.",
-    //#if LEGIT
-    //$name = "Star Mob Highlight",
-    //#endif
+    //#if LEGIT "Star Mob Highlight",
     jsonName = "Star Mob ESP"
 ) {
     private val espBats by ToggleSetting("Highlight Bats", true).withDescription("Highlights Bats in Dungeons.")
@@ -122,11 +120,11 @@ object StarMobESP: Feature(
     }
 
     /// upstream fd87a324: a starred fel is drawn in the Fel Color instead of the star mob color.
-    private fun starColor(entity: Entity): Color = if (entity is EnderMan) felColor.value else starMobColor.value
+    private fun starColor(entity: Entity): Color = if (entity is Enderman) felColor.value else starMobColor.value
 
     private fun getColor(entity: Entity): Color? {
         if (entity is Bat) return if (espBats.value && ! entity.isInvisible && ! entity.isPassenger && entity.maxHealth in batHealths) batColor.value else null
-        if (entity is EnderMan) return if (espFels.value && entity.customName?.string == "Dinnerbone") felColor.value else null
+        if (entity is Enderman) return if (espFels.value && entity.customName?.string == "Dinnerbone") felColor.value else null
         return null
     }
 

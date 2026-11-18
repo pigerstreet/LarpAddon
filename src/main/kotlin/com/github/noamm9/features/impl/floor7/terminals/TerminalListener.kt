@@ -17,13 +17,13 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 
 object TerminalListener: ISelfInit {
-    inline val FIRST_CLICK_DELAY get() = TerminalSolver.fcDelay.value
     var interactCooldown = 0
 
     @JvmField var inTerm = false
     var currentHandler: Terminal? = null
     var initialOpenTick = 0L
     var initialOpenTime = 0L
+    var fcDelay = 0
 
     var currentTitle = ""
     var lastWindowId = - 1
@@ -41,6 +41,7 @@ object TerminalListener: ISelfInit {
             inTerm = true
             initialOpenTick = DungeonListener.currentTime
             initialOpenTime = System.currentTimeMillis()
+            fcDelay = TerminalSolver.fcDelay.random()
             currentTitle = event.title.string
             lastWindowId = event.windowId
             currentItems.clear()
@@ -116,13 +117,7 @@ object TerminalListener: ISelfInit {
         EventBus.register<WorldChangeEvent> { reset() }
     }
 
-    fun checkFcDelay(): Boolean {
-        var delay = FIRST_CLICK_DELAY
-        if (currentHandler is MelodyTerminal && delay != 0) delay += 3
-
-        return DungeonListener.currentTime - initialOpenTick < delay ||
-            System.currentTimeMillis() - initialOpenTime < (delay * 50)
-    }
+    fun checkFcDelay() = DungeonListener.currentTime - initialOpenTick < (fcDelay / 50) || System.currentTimeMillis() - initialOpenTime < fcDelay
 
     private fun Terminal.sync(container: AbstractContainerMenu, slotId: Int = 0, stack: ItemStack = ItemStack.EMPTY) {
         val items = container.items
@@ -145,6 +140,7 @@ object TerminalListener: ISelfInit {
         lastClick = null
         initialOpenTick = 0
         initialOpenTime = 0
+        fcDelay = 0
 
         Terminal.all.forEach(Terminal::reset)
         EventBus.post(TerminalEvent.Close)

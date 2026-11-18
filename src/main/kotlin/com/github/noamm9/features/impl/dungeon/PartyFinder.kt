@@ -11,6 +11,7 @@ import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ChatUtils.addColor
 import com.github.noamm9.utils.ChatUtils.formattedText
 import com.github.noamm9.utils.ChatUtils.removeFormatting
+import com.github.noamm9.utils.ChatUtils.toComponent
 import com.github.noamm9.utils.NumbersUtils.romanToDecimal
 import com.github.noamm9.utils.NumbersUtils.toFixed
 import com.github.noamm9.utils.dungeons.enums.DungeonClass
@@ -28,9 +29,9 @@ import net.minecraft.network.chat.*
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
+import java.util.*
 import kotlin.math.abs
 import kotlin.random.Random
-import java.util.*
 
 object PartyFinder: Feature(), ICommandProvider {
     private val showJoinStats by ToggleSetting("Join Stats", true).withDescription("Prints the dungeon stats of a player that joins your party.").section("Join Stats")
@@ -105,14 +106,8 @@ object PartyFinder: Feature(), ICommandProvider {
     /// every keystroke that asked the `pfs` argument for suggestions.
     private val tabPlaceholderRegex = Regex("^![A-Z]-[a-z]$")
 
-    private val classNames = listOf("&4&lArcher", "&a&lTank", "&6&lBerserk", "&5&lHealer", "&b&lMage")
-
-    /// fork: three separate places stripped the formatting off these same five constants to compare them
-    /// against a listing - one of them per head per frame - so the stripped forms are kept alongside the
-    /// formatted ones instead of being rebuilt from them every time.
-    private val classNamesPlain = classNames.map { it.removeFormatting() }
-
-    private var selectedClass: String? = null
+    private val classOrder = listOf(DungeonClass.Archer, DungeonClass.Tank, DungeonClass.Berserk, DungeonClass.Healer, DungeonClass.Mage)
+    private var selectedClass = DungeonClass.Empty
     private var inPartyFinder = false
 
     // fork: the floor last seen queued, "F7"/"M7"; kept across lobbies because the party listing is
@@ -149,24 +144,24 @@ object PartyFinder: Feature(), ICommandProvider {
 
         init {
             var level = 0
-            val found = mutableListOf<String>()
+            val found = mutableSetOf<DungeonClass>()
 
             for (line in lore) {
                 val cleanLine = line.removeFormatting()
                 if (wantLevel) levelRequiredRegex.find(cleanLine)?.groupValues?.get(1)?.toInt()?.let { level = it }
-                if (wantClasses) partyMembersRegex.matchEntire(cleanLine)?.destructured?.let { found.add(it.component2()) }
+                if (wantClasses) partyMembersRegex.matchEntire(cleanLine)?.destructured?.let { found.add(DungeonClass.fromName(it.component2())) }
             }
 
             levelRequired = level
 
             /// fork: the two short lines the overlay draws are a function of the classes just read and of
-            /// five constants, and nothing else - so they are folded in here, where a head is parsed once,
+            /// the class order, and nothing else - so they are folded in here, where a head is parsed once,
             /// rather than rebuilt from that reading for every head on every frame. The shape is the one
             /// the draw site had: the missing initials in declaration order, two to a line, blanks dropped.
+            /// The class colour comes from the ClassColors setting via [DungeonClass.code].
             missingLines = if (! wantClasses) emptyList()
             else {
-                // the class colour comes from the ClassColors setting; the fork's per-head precompute is otherwise unchanged
-                val missing = classNamesPlain.filter { it !in found }.map { "${DungeonClass.fromName(it).code}&l${it.take(1)}" }
+                val missing = classOrder.filter { it !in found }.map { "${it.code}&l${it.name.take(1)}" }
                 listOf(
                     missing.take(2).joinToString(""),
                     missing.drop(2).take(2).joinToString("")
@@ -198,7 +193,7 @@ object PartyFinder: Feature(), ICommandProvider {
     /// line the way [headCache] is keyed on the stack, so a refreshed listing misses and is rebuilt.
     /// The stats suffix is deliberately NOT in the entry: that answer arrives asynchronously, and it
     /// has to keep being read - and to keep triggering its fetch - on every frame.
-    private class TooltipLine(val source: String, val clean: String, val playerName: String, val className: String, val head: String)
+    private class TooltipLine(val source: String, val clean: String, val playerName: String, val clazz: DungeonClass?, val level: Int, val head: String)
 
     private val tooltipLines = ArrayList<TooltipLine?>()
 
@@ -207,14 +202,14 @@ object PartyFinder: Feature(), ICommandProvider {
 
         val clean = line.removeFormatting()
         val match = partyMembersRegex.matchEntire(clean)?.destructured
-        val entry = if (match == null) TooltipLine(line, clean, "", "", "")
+        val entry = if (match == null) TooltipLine(line, clean, "", null, 0, "")
         else {
             val (playerName, className, cLvl) = match
             val level = cLvl.toInt()
 
             // fork: keep a badge another mod put before the name (NoFrills' block list indicator is red)
             val badge = clean.substringBefore(playerName).trim().let { if (it.isEmpty()) "" else "§c$it " }
-            TooltipLine(line, clean, playerName, className, " $badge§b$playerName: §e$className ${getColor(level)}$level ".addColor())
+            TooltipLine(line, clean, playerName, DungeonClass.fromName(className), level, " $badge§b$playerName: §e$className ${getColor(level)}$level ")
         }
 
         while (tooltipLines.size <= index) tooltipLines.add(null)
@@ -277,7 +272,7 @@ object PartyFinder: Feature(), ICommandProvider {
             var floor = 0
             var type = 'F'
 
-            val remainingClasses = classNamesPlain.toMutableList()
+            val remainingClasses = classOrder.toMutableList()
 
             event.lore.toList().forEachIndexed { index, comp ->
                 val parsed = tooltipLine(index, comp.formattedText)
@@ -288,21 +283,23 @@ object PartyFinder: Feature(), ICommandProvider {
                     floor = it.toIntOrNull() ?: it.romanToDecimal()
                 }
 
-                if (parsed.className.isNotEmpty()) {
+                if (parsed.clazz != null) {
                     val stats = if (showTooltipStats.value.values.any { it }) getLoreStats(parsed.playerName, floor, type) else ""
 
                     event.lore[index] = Component.literal(parsed.head + stats.addColor())
-                    remainingClasses.remove(parsed.className)
+                    remainingClasses.remove(parsed.clazz)
                 }
             }
 
-            if (selectedClass?.removeFormatting() in remainingClasses) {
-                val idx = remainingClasses.indexOf(selectedClass?.removeFormatting())
-                remainingClasses[idx] = "${selectedClass}§7"
-            }
-
             if (showMissingTooltip.value) {
-                event.lore.add(Component.literal("§cMissing: §7" + remainingClasses.joinToString(", ") { it.addColor() }))
+                val comp = Component.literal("§cMissing: §7").apply {
+                    remainingClasses.forEachIndexed { index, clazz ->
+                        if (clazz == selectedClass) append("${clazz.code}§l${clazz.name}".toComponent()) else append("§7" + clazz.name)
+                        if (index != remainingClasses.lastIndex) append("§7, ")
+                    }
+                }
+
+                event.lore.add(comp)
             }
         }
 
@@ -310,10 +307,9 @@ object PartyFinder: Feature(), ICommandProvider {
             if (event.title.string == "Catacombs Gate") {
                 event.items[45]?.lore?.takeIf { it.size > 3 && it[0].matches(selectDungeonClassRegex) }?.run {
                     selectedClassRegex.matchEntire(get(2).removeFormatting())?.destructured?.run {
-                        /// fork: an `indexOf` straight into `classNames` throws the moment the line reads
-                        /// anything but one of the five, which is the whole rest of the capture group.
-                        /// Not knowing the selected class only costs the tooltip its grey highlight.
-                        selectedClass = classNames.getOrNull(classNamesPlain.indexOf(component1()))
+                        /// fork: an unknown class line only costs the tooltip its highlight, never a throw -
+                        /// [DungeonClass.fromName] falls back to [DungeonClass.Empty].
+                        selectedClass = DungeonClass.fromName(component1())
                     }
                 }
             }
@@ -519,7 +515,7 @@ object PartyFinder: Feature(), ICommandProvider {
             val pbReq = formatTime(maxSeconds * 1000)
             val pb = dungeonType.fastestTimeSPlus["$floor"]
             if (pb == null) add("PB(No S+/$pbReq)")
-            else if (pb > maxSeconds * 1000L) {
+            else if (pb / 1000 > maxSeconds) {
                 add("PB(${formatTime(pb)}/$pbReq)")
             }
 

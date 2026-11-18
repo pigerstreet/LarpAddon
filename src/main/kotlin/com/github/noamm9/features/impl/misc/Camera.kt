@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.world.entity.Entity
 
 //#if LEGIT
-//$import java.util.*
+//!import java.util.*
 //#endif
 
 object Camera: Feature() {
@@ -28,9 +28,9 @@ object Camera: Feature() {
     @JvmStatic val cameraDistance by SliderSetting("Camera Distance", 4, 1, 10, 0.1).withDescription("The distance of the camera from the player.").showIf { customCameraDistance.value && NoammAddons.isCheat }
 
     //#else
-    //$@JvmStatic val noCameraClip by ToggleSetting("Camera Clip", false).hidden().jsonName(UUID.randomUUID().toString())
-    //$@JvmStatic val customCameraDistance by ToggleSetting("Custom Camera Distance", false).hidden().jsonName(UUID.randomUUID().toString())
-    //$@JvmStatic val cameraDistance by SliderSetting("Camera Distance", 4, 1, 10, 0.1).hidden().jsonName(UUID.randomUUID().toString())
+    //!@JvmStatic val noCameraClip by ToggleSetting("Camera Clip", false).hidden().jsonName(UUID.randomUUID().toString())
+    //!@JvmStatic val customCameraDistance by ToggleSetting("Custom Camera Distance", false).hidden().jsonName(UUID.randomUUID().toString())
+    //!@JvmStatic val cameraDistance by SliderSetting("Camera Distance", 4, 1, 10, 0.1).hidden().jsonName(UUID.randomUUID().toString())
     //#endif
     private val doubleSneakFix by ToggleSetting("Double Sneak Fix").withDescription("Prevents the server from setting your sneak state")
     @JvmStatic val inputFix by ToggleSetting("Riding Input Delay Fix").withDescription("Fixes high mouse input delay when riding an entity. (MC-206540)")
@@ -40,11 +40,18 @@ object Camera: Feature() {
     @JvmStatic val hideWaterOverlay by ToggleSetting("Hide Water Overlay").withDescription("Hides the underwater overlay on your screen.")
     @JvmStatic val hideBlockOverlay by ToggleSetting("Hide Block Overlay").withDescription("Hides the block that renders on your screen when you are stuck inside a block.")
 
+    //#if CHEAT
     @JvmStatic val disableBlindness by ToggleSetting("Disable Blindness").withDescription("Disables the Blindness effect.").section("Hide Effects")
     @JvmStatic val disableNausea by ToggleSetting("Disable Nausea").withDescription("Disables the Nausea effect")
 
     @JvmStatic val customFOV by ToggleSetting("Custom FOV").section("Custom FOV")
     @JvmStatic val customFOVSlider by SliderSetting("FOV", 110, 30, 179, 1).hideIf { ! customFOV.value }
+    //#endif
+
+    override fun onEnable() {
+        super.onEnable()
+        flashFullFright = true
+    }
 
     /// fork: upstream PR #432 defaults this to true, which turns bobbing back on for anyone who has vanilla View Bobbing off
     @JvmStatic val viewBobbing by ToggleSetting("View Bobbing", false).withDescription("Overrides the vanilla View Bobbing option.").section("View Bobbing")
@@ -58,11 +65,6 @@ object Camera: Feature() {
         ! enabled -> 1f
         hand -> if (disableHandBobbing.value) 0f else handBobbing.value.toFloat()
         else -> if (disableCameraBobbing.value) 0f else cameraBobbing.value.toFloat()
-    }
-
-    override fun onEnable() {
-        super.onEnable()
-        flashFullFright = true
     }
 
     override fun init() {

@@ -3,13 +3,13 @@ package com.github.noamm9.features.impl.dev
 import com.github.noamm9.NoammAddons.MOD_NAME
 import com.github.noamm9.NoammAddons.MOD_VERSION
 import com.github.noamm9.NoammAddons.logger
+import com.github.noamm9.compat.openUri
 import com.github.noamm9.config.types.ButtonSetting
 import com.github.noamm9.config.types.DropdownSetting
 import com.github.noamm9.features.Feature
 import com.github.noamm9.ui.notification.NotificationManager
 import com.github.noamm9.utils.ThreadUtils
 import com.github.noamm9.utils.network.WebUtils
-import gg.essential.universal.UDesktop
 import kotlinx.serialization.Serializable
 import java.net.URI
 import java.util.*
@@ -33,6 +33,8 @@ object UpdateChecker: Feature(
     /// game loaded; the hourly loop is gone, and so is the startup one and its `Check On Startup` toggle. This fork is
     /// built from a newer base than the release the API reports, so an automatic check could only ever claim a new
     /// version that is not this build. `Check For Updates` is the single entry point now, and it only runs if clicked.
+    /// Upstream's multiversion line made the hourly loop unconditional again and added a `Disabled` toggle whose only
+    /// effect is to hide the notification - the fetch still runs. Both stay out.
 
     suspend fun runCheck(manual: Boolean = false) = runCatching {
         logger.info("Checking for updates...")
@@ -90,7 +92,7 @@ object UpdateChecker: Feature(
         val repo = "Noamm9/NoammAddons"
         val releases = "https://github.com/$repo/releases/latest"
         val actions = "https://github.com/$repo/actions"
-        UDesktop.browse(URI(page ?: (if (source.value == 0) releases else actions)))
+        openUri(URI(page ?: (if (source.value == 0) releases else actions)))
     }
 
     @Serializable private data class Release(val tag_name: String, val html_url: String, val created_at: String)

@@ -24,25 +24,21 @@ import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ColorUtils.isVisable
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.render.Render2D.drawBorder
+import com.github.noamm9.utils.render.Render2D.drawCapsule
 import com.github.noamm9.utils.render.Render2D.drawCenteredString
 import com.github.noamm9.utils.render.Render2D.drawFloatingRect
-import com.github.noamm9.utils.render.Render2D.drawCapsule
 import com.github.noamm9.utils.render.Render2D.drawRainbowBorder
 import com.github.noamm9.utils.render.Render2D.drawRect
-import com.github.noamm9.utils.render.Render2D.drawString
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.brigadier.arguments.StringArgumentType
-import gg.essential.universal.UGraphics
-import gg.essential.universal.UResolution
-import gg.essential.universal.USound
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
 import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvent
-import net.minecraft.world.item.ItemStack
 import net.minecraft.sounds.SoundEvents
+import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 import java.awt.Color
 import kotlin.math.abs
@@ -50,18 +46,20 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICustomMenu, ICommandProvider {
-    val fcDelay by SliderSetting("FC delay, (In server ticks)", 7, 0, 8, 1).hideIf { true }
-
     private val redGreenTerm by ToggleSetting("Red-Green", true).section("Toggles")
     private val colorsTerm by ToggleSetting("Colors", true)
     private val startsWithTerm by ToggleSetting("Start-With", true)
     private val rubixTerm by ToggleSetting("Rubix", true)
     private val numbersTerm by ToggleSetting("Numbers", true)
     private val melodyTerm by ToggleSetting("Melody", true)
-    private val _simbtn by ButtonSetting("Terminal Simulator") {
-        mc.execute { mc.gui.screen()?.onClose() }
-        GuiUtils.setScreen(TerminalSimSelectorScreen())
-    }.withDescription("Opens the Terminal Simulator. can also be open via /na termsim")
+
+    init {
+        configSettings.add(ButtonSetting("Terminal Simulator") {
+            mc.execute { mc.gui.screen()?.onClose() }
+            GuiUtils.setScreen(TerminalSimSelectorScreen())
+        }.withDescription("Opens the Terminal Simulator. can also be open via /na termsim"))
+    }
+
     val simAutoNext by ToggleSetting("Simulator Auto Next").hidden()
 
     private val soundsEnabled by ToggleSetting("Terminal Sounds", true).section("Sounds")
@@ -83,12 +81,13 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val osuSkin by DropdownSetting("Osu! Skin", 0, OsuSkin.names).showIf { slotStyle.value == 3 }
     /// fork: osu! tints a hit circle with the combo colour; off draws the skin's own (white) circles, which loses the solver's colours
     private val osuTint by ToggleSetting("Osu! Tint Circles", true).withDescription("Colour the osu! circles with the solver colours. Off draws the skin's own circles.").showIf { slotStyle.value == 3 }
+    val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
     val breakTimeout by SliderSetting("Break Timeout", 500, 300, 800, 50, "ms").withDescription("How long should the solver wait for a click to be confirmed by hypixel")
     private val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
     private val borderColor by ColorSetting("Border Color", Color(255, 255, 255))
     private val rainbowBorder by ToggleSetting("Rainbow Border").withDescription("Animate a rainbow gradient around the terminal menu. Opacity follows Border Color.")
-    private val rainbowBorderSpeed by SliderSetting("Rainbow Border Speed", 1.0, 0.1, 3.0, 0.1).showIf { rainbowBorder.value }
+    private val rainbowBorderSpeed by SliderSetting("Rainbow Border Speed", 1.0, 0.1f, 3.0, 0.1).showIf { rainbowBorder.value }
     private val titleColor by ColorSetting("Title Text Color", Color.WHITE)
     private val overlayTextColor by ColorSetting("Overlay Text Color", Color.WHITE)
     private val solutionColor by ColorSetting("Solution Color", Color(0, 255, 0, 130))
@@ -158,15 +157,12 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     override fun init() {
         register<TerminalEvent.Open> {
-            cachedMinCol = null
-            cachedMinRow = null
-            hoveredSlot = null
-            resetOsu()
+            resetLayout()
 
             // (CenterCursorOnMenus already did it when the window opened; this is for it being off)
             val centeredAlready = System.currentTimeMillis() - com.github.noamm9.features.impl.general.CenterCursorOnMenus.lastCenteredAt < 2000
             if (centerCursor.value && ! centeredAlready && event.handler.enabled()) mc.execute {
-                GLFW.glfwSetCursorPos(mc.window.handle(), UResolution.windowWidth / 2.0, UResolution.windowHeight / 2.0)
+                GLFW.glfwSetCursorPos(mc.window.handle(), mc.window.screenWidth / 2.0, mc.window.screenHeight / 2.0)
             }
         }
 
@@ -176,82 +172,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             if (! handler.enabled()) return@register
             event.isCanceled = true
 
-            Resolution.push(event.context)
-            // fork: a throw while drawing (an unstable solution list, a draw call) must not leave Resolution and the pose pushed
-            var posePushed = false
-            try {
-
-            val uiScale = 3f * scale.value
-            val screenWidth = Resolution.width / uiScale
-            val screenHeight = Resolution.height / uiScale
-            val (gridWidth, gridHeight) = handler.gridSize
-            val gap = slotGap.value
-            val pad = padding.value
-            val slotSize = 16f
-
-            val width = gridWidth * slotSize + (gridWidth - 1) * gap
-            val height = gridHeight * slotSize + (gridHeight - 1) * gap
-            val offsetX = screenWidth / 2f - width / 2f
-            val offsetY = screenHeight / 2f - height / 2f
-            val mx = (Resolution.getMouseX() / uiScale) - offsetX
-            val my = (Resolution.getMouseY() / uiScale) - offsetY
-
-            event.context.pose().pushMatrix()
-            posePushed = true
-            event.context.pose().scale(uiScale, uiScale)
-            event.context.pose().translate(offsetX, offsetY)
-
-            if (titleColor.value.isVisable()) event.context.drawCenteredString(handler.displayName, width / 2f, - 15f - pad, color = titleColor.value, scale = 1.2f)
-            if (backgroundColor.value.isVisable()) event.context.drawRect(- pad, - pad, width + pad * 2, height + pad * 2, backgroundColor.value)
-            // fork: Rainbow Border was read only by renderTerminal (the sim), so real terminals never showed it
-            if (borderColor.value.isVisable()) {
-                if (rainbowBorder.value) event.context.drawRainbowBorder(- pad, - pad, width + pad * 2, height + pad * 2, rainbowBorderSpeed.value, borderColor.value.alpha)
-                else event.context.drawBorder(- pad, - pad, width + pad * 2, height + pad * 2, borderColor.value)
-            }
-
-            val minCol = cachedMinCol ?: if (handler.solution.isEmpty()) 0 else handler.solution.minOf { it.slotId % 9 }.also { cachedMinCol = it }
-            val minRow = cachedMinRow ?: if (handler.solution.isEmpty()) 0 else handler.solution.minOf { it.slotId / 9 }.also { cachedMinRow = it }
-
-            fun slotPos(slot: Int): Pair<Float, Float> {
-                val col = slot % 9 - minCol
-                val row = slot / 9 - minRow
-                val x = col * (slotSize + gap)
-                val y = row * (slotSize + gap)
-                return x to y
-            }
-
-            hoveredSlot = run {
-                // fork: was `mx > width && my > height`, which only rejected a cursor past BOTH
-                // edges — clicking outside one edge still computed a slot index.
-                if (mx < 0 || my < 0 || mx > width || my > height) return@run null
-
-                val cell = slotSize + gap
-                val col = (mx / cell).toInt() + minCol
-                val row = (my / cell).toInt() + minRow
-
-                return@run row * 9 + col
-            }
-
-            handler.solution.forEachIndexed { index, click ->
-                val slot = click.slotId
-                val (slotX, slotY) = slotPos(slot)
-
-                handler.renderSlot(event.context, slotX, slotY, index, click, solutionColor.value)
-
-                val item = TerminalListener.currentItems[slot]
-                if (item != null && "terminal" in NoammAddons.debugFlags) {
-                    event.context.item(item, slotX.toInt(), slotY.toInt())
-                    event.context.itemDecorations(mc.font, item, slotX.toInt(), slotY.toInt())
-                }
-            }
-
-            handler.render(event.context, solutionColor.value, ::slotPos, mx, my, ::hoveredSlot)
-            drawOsuOverlay(event.context, handler, ::slotPos, mx, my, width, height, pad)
-
-            } finally {
-                if (posePushed) event.context.pose().popMatrix()
-                Resolution.pop(event.context)
-            }
+            renderTerminal(event.context, handler, TerminalListener.currentItems)
         }
 
         register<ContainerEvent.MouseClick> {
@@ -299,6 +220,9 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     fun renderTerminal(ctx: GuiGraphicsExtractor, handler: Terminal, items: Map<Int, ItemStack>) {
         Resolution.push(ctx)
+        // fork: a throw while drawing (an unstable solution list, a draw call) must not leave Resolution and the pose pushed
+        var posePushed = false
+        try {
 
         val uiScale = 3f * scale.value
         val screenWidth = Resolution.width / uiScale
@@ -316,6 +240,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         val my = (Resolution.getMouseY() / uiScale) - offsetY
 
         ctx.pose().pushMatrix()
+        posePushed = true
         ctx.pose().scale(uiScale, uiScale)
         ctx.pose().translate(offsetX, offsetY)
 
@@ -339,7 +264,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
 
         hoveredSlot = run {
-            // fork: same fix as the real-terminal path; `&&` let a cursor right of the grid wrap into the next row (sim only)
+            // fork: was `mx > width && my > height`, which only rejected a cursor past BOTH
+            // edges — clicking outside one edge still computed a slot index.
             if (mx < 0 || my < 0 || mx > width || my > height) return@run null
 
             val cell = slotSize + gap
@@ -365,8 +291,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         handler.render(ctx, solutionColor.value, ::slotPos, mx, my, ::hoveredSlot)
         drawOsuOverlay(ctx, handler, ::slotPos, mx, my, width, height, pad)
 
-        ctx.pose().popMatrix()
-        Resolution.pop(ctx)
+        } finally {
+            if (posePushed) ctx.pose().popMatrix()
+            Resolution.pop(ctx)
+        }
     }
 
 
@@ -569,7 +497,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             ctx.osuDigits(osuSkin.value, "default", body, centerX + bar / 2f, cy, 6.5f, 0.5f)
             return
         }
-        val centerY = slotY.toFloat() + 8f - UGraphics.getFontHeight() / 2
+        val centerY = slotY.toFloat() + 8f - mc.font.lineHeight / 2
         ctx.drawCenteredString(text, centerX, centerY, color = overlayTextColor.value)
     }
 
@@ -591,26 +519,26 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         if (! soundsEnabled.value || ! osuHitsound.value) return
         osuSoundAt = System.currentTimeMillis()
         osuSoundPending = true
-        mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
+        // fork: SoundUtils.playSound is mc.execute-wrapped inside, like USound's static play used to be
+        SoundUtils.playSound(osuHitSoundEvent, osuHitsoundVolume.value, 1f)
     }
 
     fun playClickSound() {
         if (! soundsEnabled.value) return
-        // mc.execute like the Click Sound's own path: PacketEvent.Sent is not guaranteed to be on the client thread
+        // one packet per click already sounded; a pending flag older than 500 ms belongs to a click that sent none
         if (slotStyle.value == 3 && osuHitsound.value) {
-            // one packet per click already sounded; a pending flag older than 500 ms belongs to a click that sent none
             if (osuSoundPending) {
                 osuSoundPending = false
                 if (System.currentTimeMillis() - osuSoundAt < 500L) return
             }
-            mc.execute { USound.playSoundStatic(osuHitSoundEvent, osuHitsoundVolume.value, 1f) }
+            SoundUtils.playSound(osuHitSoundEvent, osuHitsoundVolume.value, 1f)
         }
         else clickSound.invoke()
     }
 
     fun Terminal.hoveredClick(): TerminalClick? {
         val slot = hoveredSlot ?: return null
-        return getClickForSlot(slot)?.also { predict(it) }
+        return getClickForSlot(slot)?.also(::predict)
     }
 
     /// fork: osu! feedback fires on the click itself, after the first-click delay has let it through (the real path and the sim
@@ -642,6 +570,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         click?.send()
     }
 
+    // fork: kept public (upstream privatised it in the multiversion rework): AutoTerminal's triggerbot and
+    // CenterCursorOnMenus read a terminal's enabled state from outside this object.
     fun Terminal.enabled() = when (this) {
         is NumberTerminal -> numbersTerm.value
         is ColorsTerminal -> colorsTerm.value

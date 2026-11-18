@@ -14,7 +14,6 @@ import com.github.noamm9.utils.dungeons.DungeonListener
 import com.github.noamm9.utils.dungeons.enums.DungeonClass
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
 import com.github.noamm9.utils.location.LocationUtils
-import gg.essential.universal.UMinecraft
 
 object AutoGFS: Feature("Automatically refills dungeon items from your sacks using /gfs while in dungeons.") {
     /// fork: refill once when the run starts instead of topping items up every few seconds all run.
@@ -79,7 +78,7 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
 
     private fun refill(atStart: Boolean = false) {
         if (! enabled || ! LocationUtils.inDungeon) return
-        if (UMinecraft.currentScreenObj != null) return
+        if (mc.gui.screen() != null) return
         if (DungeonListener.thePlayer?.isDead == true) return
 
         var pearlCount = 0

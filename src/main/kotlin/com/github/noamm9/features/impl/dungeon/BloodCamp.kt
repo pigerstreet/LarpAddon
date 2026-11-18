@@ -1,6 +1,8 @@
 package com.github.noamm9.features.impl.dungeon
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.compat.decodePosition
+import com.github.noamm9.compat.hasHorizontalMove
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
@@ -111,13 +113,13 @@ object BloodCamp: Feature("Features for Blood Room."), IFeatureWindow {
             if (! bloodCamp.value) return@register
             if (LocationUtils.inBoss) return@register
             val packet = event.packet as? ClientboundMoveEntityPacket ?: return@register
-            if (packet.xa == 0.toShort() && packet.za == 0.toShort()) return@register
+            if (! packet.hasHorizontalMove()) return@register
             val entity = packet.getEntity(level) as? ArmorStand ?: return@register
             if (watcherEntity?.let { it.distanceToSqr(entity) <= 400 } != true) return@register
             val item = entity.getItemBySlot(EquipmentSlot.HEAD).takeIf { it.`is`(Items.PLAYER_HEAD) } ?: return@register
             if (ItemUtils.getSkullTexture(item) !in mobSkulls) return@register
 
-            val packetVec = entity.positionCodec.decode(packet.xa.toLong(), packet.ya.toLong(), packet.za.toLong())
+            val packetVec = packet.decodePosition(entity)
 
             val data = bloodMobs.getOrPut(entity) {
                 BloodEntity(packetVec, DungeonListener.currentTime, firstSpawns)

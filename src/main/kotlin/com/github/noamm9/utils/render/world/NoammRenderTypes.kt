@@ -1,13 +1,10 @@
 package com.github.noamm9.utils.render.world
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.compat.*
 import com.github.noamm9.init.types.ISelfInit
 import com.github.noamm9.utils.render.world.iris.IrisCompatibility
 import com.github.noamm9.utils.render.world.iris.IrisShaderType
-import com.mojang.blaze3d.PrimitiveTopology
-import com.mojang.blaze3d.pipeline.BlendFunction
-import com.mojang.blaze3d.pipeline.ColorTargetState
-import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.rendertype.RenderSetup
@@ -48,6 +45,7 @@ object NoammRenderTypes: ISelfInit {
             withLocation(id("pipeline/circle_filled_through_walls"))
             withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             withPrimitiveTopology(PrimitiveTopology.QUADS)
+            withCull(true)
             withDepthStencilState(Optional.empty())
         }.build()
     )
@@ -67,21 +65,18 @@ object NoammRenderTypes: ISelfInit {
         }.build()
     )
 
-    // 26.2 has no OIT pipeline sets, so the render types use the plain pipelines only and
-    // MixinSubmitNodeCollection routes them into phases drawn after translucent terrain.
     val DEBUG_CIRCLE_FILLED = RenderType.create("NOAMM_DEBUG_CIRCLE_FILLED", RenderSetup.builder(MC_CIRCLE_FILLED_THROUGH_WALLS).sortOnUpload().createRenderSetup())
     val DEBUG_FILLED = RenderType.create("NOAMM_DEBUG_FILLED", RenderSetup.builder(MC_FILLED_THROUGH_WALLS).sortOnUpload().createRenderSetup())
     val DEBUG_LINES = RenderType.create("NOAMM_DEBUG_LINES", RenderSetup.builder(MC_LINES_THROUGH_WALLS).createRenderSetup())
 
-    val CIRCLE_FILLED = RenderType.create("NOAMM_CIRCLE_FILLED", RenderSetup.builder(MC_CIRCLE_FILLED).sortOnUpload().createRenderSetup())
-    val FILLED = RenderType.create("NOAMM_FILLED", RenderSetup.builder(MC_FILLED).sortOnUpload().createRenderSetup())
-    val LINES = RenderType.create("NOAMM_LINES", RenderSetup.builder(MC_LINES).createRenderSetup())
+    val CIRCLE_FILLED = RenderType.create("NOAMM_CIRCLE_FILLED", RenderSetup.builder(MC_CIRCLE_FILLED).withOit(OitMode.FILLED).sortOnUpload().createRenderSetup())
+    val FILLED = RenderType.create("NOAMM_FILLED", RenderSetup.builder(MC_FILLED).withOit(OitMode.FILLED).sortOnUpload().createRenderSetup())
+    val LINES = RenderType.create("NOAMM_LINES", RenderSetup.builder(MC_LINES).withOit(OitMode.LINES).createRenderSetup())
 
-    @JvmField val alwaysOnTopTypes = setOf(DEBUG_FILLED, DEBUG_CIRCLE_FILLED, DEBUG_LINES)
-    @JvmField val afterTerrainTypes = setOf(FILLED, CIRCLE_FILLED, LINES)
+    val alwaysOnTopTypes = setOf(DEBUG_FILLED, DEBUG_CIRCLE_FILLED, DEBUG_LINES)
 
     override fun init() {
-        IrisCompatibility.registerPipeline(MC_FILLED, IrisShaderType.LINES)
+        IrisCompatibility.registerPipeline(MC_FILLED, IrisShaderType.BASIC)
         IrisCompatibility.registerPipeline(MC_FILLED_THROUGH_WALLS, IrisShaderType.BASIC)
 
         IrisCompatibility.registerPipeline(MC_CIRCLE_FILLED, IrisShaderType.BASIC)

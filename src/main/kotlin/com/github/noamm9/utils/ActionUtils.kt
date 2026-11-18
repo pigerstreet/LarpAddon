@@ -46,11 +46,15 @@ object ActionUtils: ISelfInit {
     /// where a caller sees `running == true`, declines to launch, and its action then sits unclaimed.
     /// Upstream's `catch` and `isBlocked` handling are kept exactly as they are.
     private suspend fun run() {
+        val job = currentCoroutineContext().job
         while (true) {
             val action = synchronized(lock) {
-                actionQueue.poll().also { if (it == null) running = false }
-            } ?: break
-
+                if (! job.isActive) return
+                actionQueue.poll() ?: run {
+                    running = false
+                    null
+                }
+            } ?: return
             if (action.blockInput) ThreadUtils.setTimeout(5000) { isBlocked = false }
             isBlocked = action.blockInput
             catch { action.block() }

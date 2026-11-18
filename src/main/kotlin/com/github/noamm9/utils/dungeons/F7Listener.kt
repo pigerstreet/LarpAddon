@@ -14,6 +14,7 @@ import com.github.noamm9.utils.ChatUtils.unformattedText
 import com.github.noamm9.utils.location.LocationUtils.dungeonFloorNumber
 import com.github.noamm9.utils.location.LocationUtils.inBoss
 
+
 object F7Listener: ISelfInit {
     private var necronDead = false
     private var necronStart = false

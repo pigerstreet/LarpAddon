@@ -27,20 +27,24 @@ public abstract class MixinGuiGraphicsExtractor {
     @Shadow @Final private Matrix3x2fStack pose;
 
     @WrapMethod(method = "tooltip")
-    private void onRenderTooltipPre(Font font, List<ClientTooltipComponent> lines, int xo, int yo, ClientTooltipPositioner positioner, @org.jspecify.annotations.Nullable Identifier style, Operation<Void> original) {
+    //~ if <26.3 ', boolean extraSpaceAfterFirstLine, Operation' -> ', Operation'
+    private void onRenderTooltipPre(Font font, List<ClientTooltipComponent> lines, int xo, int yo, ClientTooltipPositioner positioner, @org.jspecify.annotations.Nullable Identifier style, boolean extraSpaceAfterFirstLine, Operation<Void> original) {
         if (Cosmetics.INSTANCE.enabled && Cosmetics.getCustomNames().getValue() && ! Cosmetics.getLoreNames().getValue()) TextReplacer.drawingTooltip = true;
         boolean scrolling = ItemTooltip.isScrollingEnabled();
         float storageScale = StorageOverlayTooltip.scale(); /// fork: matches the storage overlay
         try {
-            if (! scrolling && storageScale == 1f) original.call(font, lines, xo, yo, positioner, style);
-            else {
+            if (! scrolling && storageScale == 1f) {
+                //~ if <26.3 ', style, extraSpaceAfterFirstLine)' -> ', style)'
+                original.call(font, lines, xo, yo, positioner, style, extraSpaceAfterFirstLine);
+            } else {
                 pose.pushMatrix();
                 try {
                     pose.translate(xo, yo);
                     pose.scale((scrolling ? ItemTooltip.getTooltipScale().getValue().floatValue() / 100f + ItemTooltip.scaleOverride / 10f : 1f) * storageScale);
                     if (scrolling) pose.translate(ItemTooltip.scrollAmountX, ItemTooltip.scrollAmountY);
                     pose.translate(- xo, - yo);
-                    original.call(font, lines, xo, yo, positioner, style);
+                    //~ if <26.3 ', style, extraSpaceAfterFirstLine)' -> ', style)'
+                    original.call(font, lines, xo, yo, positioner, style, extraSpaceAfterFirstLine);
                 } finally {
                     /// fork: a tooltip that throws must still pop the matrix, or every later tooltip is drawn scaled
                     /// and the stack grows by one every frame.

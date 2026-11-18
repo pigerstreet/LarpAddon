@@ -3,6 +3,7 @@
 package com.github.noamm9.init
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.commands.CommandBuilder
 import com.github.noamm9.config.ConfigManager
 import com.github.noamm9.event.EventBus.register
@@ -13,7 +14,6 @@ import com.github.noamm9.init.types.*
 import com.github.noamm9.ui.hud.HudEditorScreen
 import com.github.noamm9.ui.utils.Resolution
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
-import gg.essential.universal.UMinecraft
 import io.github.classgraph.*
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
@@ -22,6 +22,11 @@ import kotlin.system.measureTimeMillis
 class ClassGraphInitializer {
     fun initAll() = ClassGraph().enableAllInfo().apply {
         acceptPackages(NoammAddons::class.java.`package`.name)
+        // fork: keep the 4.8 overrideClassLoaders contract (6a1f60b0) - only the mod's own
+        // classloader is scanned; upstream's rejectPackages comes with it now that the build
+        // shades ktor/okhttp3/okio/dfu/kaml under .lib (an un-rejected scan would re-register
+        // every shaded class as a duplicate feature/command).
+        rejectPackages("${NoammAddons::class.java.`package`.name}.lib")
         overrideClassLoaders(Thread.currentThread().contextClassLoader)
     }.scan().use { scan ->
         val time = measureTimeMillis {
@@ -72,7 +77,7 @@ class ClassGraphInitializer {
         ConfigManager.load()
 
         register<RenderOverlayEvent> {
-            if (UMinecraft.currentScreenObj is HudEditorScreen) return@register
+            if (mc.gui.screen() is HudEditorScreen) return@register
 
             // fork: a throwing HUD element must not leave Resolution pushed for the rest of the frame
             Resolution.push(event.context)

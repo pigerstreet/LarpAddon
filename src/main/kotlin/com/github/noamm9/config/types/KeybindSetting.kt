@@ -1,12 +1,11 @@
 package com.github.noamm9.config.types
 
-import com.github.noamm9.NoammAddons.mc
+import com.github.noamm9.compat.*
 import com.github.noamm9.config.ConfigHolder
 import com.github.noamm9.config.Savable
 import com.github.noamm9.utils.GsonUtils.gsonObject
 import com.google.gson.JsonElement
 import com.mojang.blaze3d.platform.InputConstants
-import org.lwjgl.glfw.GLFW
 
 class KeybindSetting(
     name: String,
@@ -19,14 +18,14 @@ class KeybindSetting(
 
     fun displayName(): String {
         if (value == InputConstants.UNKNOWN.value) return "NONE"
-        val type = if (isMouse) InputConstants.Type.MOUSE else InputConstants.Type.KEYSYM
+        val type = if (isMouse) InputConstants.Type.MOUSE else KEYBOARD_TYPE
         return type.getOrCreate(value).displayName.string.uppercase()
     }
 
     fun isDown(): Boolean {
         if (value == InputConstants.UNKNOWN.value) return false
-        return if (isMouse) GLFW.glfwGetMouseButton(mc.window.handle(), value) == GLFW.GLFW_PRESS
-        else InputConstants.isKeyDown(mc.window, value)
+        return if (isMouse) isMouseDown(value)
+        else isKeyDown(value)
     }
 
     fun isPressed(): Boolean {
@@ -39,6 +38,7 @@ class KeybindSetting(
     fun matches(code: Int, mouse: Boolean) = value != InputConstants.UNKNOWN.value && isMouse == mouse && value == code
 
     override fun write() = gsonObject {
+        writeInputSystem()
         addProperty("key", value)
         addProperty("scan", scanCode)
         addProperty("isMouse", isMouse)
@@ -48,5 +48,9 @@ class KeybindSetting(
         value = obj.get("key").asInt
         scanCode = obj.get("scan").asInt
         isMouse = obj.get("isMouse").asBoolean
+        if (isLegacyKeybind(obj)) {
+            value = migrateLegacyKey(value, isMouse)
+            scanCode = 0
+        }
     }
 }

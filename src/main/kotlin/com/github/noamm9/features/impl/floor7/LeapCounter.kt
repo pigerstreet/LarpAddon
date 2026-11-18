@@ -1,6 +1,8 @@
 package com.github.noamm9.features.impl.floor7
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.compat.decodePosition
+import com.github.noamm9.compat.syncedPosition
 import com.github.noamm9.config.types.TextInputSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.*
@@ -75,7 +77,7 @@ object LeapCounter: Feature("Shows how many players have leaped to you") {
                 /// the relative move and `setBase`d the codec to the new position - so decoding the same delta again
                 /// counted the move twice. The codec's base is exactly the position the packet moved the entity to.
                 is ClientboundMoveEntityPacket -> packet.getEntity(level)?.positionCodec?.base?.destructured()
-                is ClientboundEntityPositionSyncPacket -> packet.values.position().destructured()
+                is ClientboundEntityPositionSyncPacket -> packet.syncedPosition.destructured()
                 else -> null
             } ?: return@register
 

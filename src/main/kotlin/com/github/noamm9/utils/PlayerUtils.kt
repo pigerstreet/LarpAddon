@@ -1,9 +1,10 @@
 package com.github.noamm9.utils
 
+import com.github.noamm9.compat.swingMainHand
 import com.github.noamm9.event.EventBus.register
 import com.github.noamm9.event.impl.ContainerFullyOpenedEvent
 import com.github.noamm9.features.Shortcuts
-import com.github.noamm9.features.impl.dungeon.LeapMenu
+import com.github.noamm9.features.impl.dungeon.leapmenu.LeapMenu
 import com.github.noamm9.init.types.ISelfInit
 import com.github.noamm9.mixin.IKeyMapping
 import com.github.noamm9.mixin.ILocalPlayer
@@ -18,16 +19,13 @@ import com.github.noamm9.utils.Utils.send
 import com.github.noamm9.utils.dungeons.DungeonListener.thePlayer
 import com.github.noamm9.utils.dungeons.DungeonPlayer
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
-import gg.essential.universal.UMinecraft
 import kotlinx.coroutines.delay
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ITEM
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
@@ -41,11 +39,7 @@ object PlayerUtils: ISelfInit, Shortcuts {
     val LocalPlayer.serverPitch get() = (this as ILocalPlayer).serverPitch
 
     fun swingArm() {
-        if (! player.swinging || player.swingTime < 0) {
-            player.swingingArm = InteractionHand.MAIN_HAND
-            player.swingTime = - 1
-            player.swinging = true
-        }
+        player.swingMainHand()
     }
 
     fun toggleSneak(bl: Boolean) {
@@ -157,7 +151,7 @@ object PlayerUtils: ISelfInit, Shortcuts {
 
 
     private var awaiting4EQ = emptyList<String>()
-    private val inLeapMenu get() = (UMinecraft.currentScreenObj as? Screen)?.title?.unformattedText.equals("spirit leap", true)
+    private val inLeapMenu get() = mc.gui.screen()?.title?.unformattedText.equals("spirit leap", true)
     private var awaitingLeap: DungeonPlayer? = null
 
     suspend fun changeMaskAction() = quickSwapAction("SPIRIT_MASK", "BONZO_MASK")

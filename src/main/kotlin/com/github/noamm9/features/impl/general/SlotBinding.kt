@@ -10,17 +10,16 @@ import com.github.noamm9.utils.GuiUtils
 import com.github.noamm9.utils.render.Render2D.drawBorder
 import com.github.noamm9.utils.render.Render2D.drawLine
 import com.google.gson.JsonParser
-import gg.essential.universal.UKeyboard
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.world.inventory.ContainerInput
-import org.lwjgl.glfw.GLFW
 import java.awt.Color
 import java.io.File
 
 object SlotBinding: Feature("Allows you to bind slots to hotbar slots for quick item swaps.") {
-    private val bindKey by KeybindSetting("Binding key", UKeyboard.KEY_R).section("Keybind").withDescription("Press while hovering a hotbar slot and an inventory slot to link them.")
+    private val bindKey by KeybindSetting("Binding key", InputConstants.KEY_R).section("Keybind").withDescription("Press while hovering a hotbar slot and an inventory slot to link them.")
     private val showBoundSlots by ToggleSetting("Show Bound Slots", true).section("Rendering")
     private val neuStyle by ToggleSetting("Hover Only", false).withDescription("Only shows bound slots when hovering over them.").showIf { showBoundSlots.value }
     private val drawBorders by ToggleSetting("Draw Border", true).showIf { showBoundSlots.value }
@@ -69,9 +68,7 @@ object SlotBinding: Feature("Allows you to bind slots to hotbar slots for quick 
                 return@register
             }
 
-            val isShiftDown = (event.modifiers and GLFW.GLFW_MOD_SHIFT) != 0
-            if (! isShiftDown || event.button != 0) return@register
-
+            if (! mc.hasShiftDown() || event.button != InputConstants.MOUSE_BUTTON_LEFT) return@register
             val boundPartner = binds[slotId] ?: binds.entries.find { it.value == slotId }?.key ?: return@register
             if (skipEmpty.value && player.containerMenu.getSlot(slotId).item.isEmpty) return@register
             event.isCanceled = true

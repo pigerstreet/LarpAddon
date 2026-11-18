@@ -1,7 +1,10 @@
 package com.github.noamm9.mixin;
 
 import com.github.noamm9.interfaces.ITranslucentEntity;
+import com.github.noamm9.utils.render.DepthTestGlow;
 import com.github.noamm9.utils.render.TranslucentEntity;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -15,6 +18,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(ItemFeatureRenderer.class)
 public class MixinItemFeatureRenderer {
+    @WrapMethod(method = "prepareOutlineSubmit")
+    private void beginDepthTestedGlow(ItemFeatureRenderer.Submit submit, Operation<Void> original) {
+        DepthTestGlow.active = DepthTestGlow.isTagged(submit.outlineColor());
+        original.call(submit);
+        DepthTestGlow.active = false;
+    }
+
     @ModifyVariable(method = "prepareMainSubmit", at = @At("STORE"))
     private RenderType translucentItemRenderType(RenderType renderType, @Local(argsOnly = true) ItemFeatureRenderer.Submit submit) {
         if (noammaddons$getOpacity(submit) >= 1f) return renderType;
@@ -28,8 +38,8 @@ public class MixinItemFeatureRenderer {
         return ARGB.multiplyAlpha(color, opacity);
     }
 
-    // 26.2 names this prepareFoilSubmit (upstream's 26.3 source says prepareMainSubmit); javap-checked
-    @ModifyVariable(method = "prepareFoilSubmit", at = @At("STORE"))
+    //~ if <26.3 '"prepareMainSubmit"' -> '"prepareFoilSubmit"'
+    @ModifyVariable(method = "prepareMainSubmit", at = @At("STORE"))
     private ItemStackRenderState.FoilType hideTranslucentFoil(ItemStackRenderState.FoilType foilType, @Local(argsOnly = true) ItemFeatureRenderer.Submit submit) {
         if (noammaddons$getOpacity(submit) >= 1f) return foilType;
         return ItemStackRenderState.FoilType.NONE;

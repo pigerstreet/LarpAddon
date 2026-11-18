@@ -1,27 +1,44 @@
 import org.gradle.api.*
+import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.kotlin.dsl.the
 import java.io.File
 import java.util.*
 
 private val directiveRegex = "^//\\s*".toRegex()
-private val inlineDirectiveRegex = Regex("^(\\s*)//\\s*#if\\s+(CHEAT|LEGIT)\\s+(\\S.*)$")
+private const val marker = "//!"
+private val inlineDirectiveRegex = Regex("^(\\s*)//\\s*#if\\s+LEGIT\\s+(\\S.*)$")
+private val inlineCheatRegex = Regex("^\\s*//\\s*#if\\s+CHEAT\\s+\\S.*$")
 private val placeholderRegex = Regex("@(\\w+)@")
-private const val marker = "//$"
 
 private data class StackFrame(val outerInclude: Boolean, val branchWasTrue: Boolean)
 
 private fun Project.loadGradleProperties(): Map<String, String> {
-    val props = Properties().apply { file("gradle.properties").inputStream().use(::load) }
+    val props = Properties()
+    listOf(rootProject.file("gradle.properties"), file("gradle.properties")).filter(File::exists).forEach { propsFile ->
+        propsFile.inputStream().use(props::load)
+    }
     return props.mapKeys { it.key as String }.mapValues { it.value as String }
 }
 
-private fun replaceProperties(content: String, properties: Map<String, String>): String {
+fun Project.sourceRoot(): File {
+    val mainSourceSet = the<SourceSetContainer>().named("main").get()
+    val javaDir = mainSourceSet.java.srcDirs.firstOrNull { it != file("src/main/java") }
+        ?: return layout.buildDirectory.dir("generated/stonecutter/main").get().asFile
+    return javaDir.parentFile
+}
+
+fun Task.dependsOnStonecutter() {
+    if (project.tasks.findByName("stonecutterGenerate") != null) dependsOn("stonecutterGenerate")
+}
+
+internal fun replaceProperties(content: String, properties: Map<String, String>): String {
     return placeholderRegex.replace(content) { match ->
         properties[match.groupValues[1].lowercase()] ?: match.value
     }
 }
 
-private fun processDirectives(sourceFile: File, variantName: String, stripLineComments: Boolean = false): List<String> {
+internal fun processDirectives(sourceFile: File, variantName: String, stripLineComments: Boolean = false): List<String> {
     val isCheat = variantName == "cheat"
     val stack = mutableListOf<StackFrame>()
     val output = mutableListOf<String>()
@@ -30,6 +47,14 @@ private fun processDirectives(sourceFile: File, variantName: String, stripLineCo
     sourceFile.readLines().forEachIndexed { index, line ->
         val lineNumber = index + 1
         val directive = line.trim().replaceFirst(directiveRegex, "")
+        if (inlineCheatRegex.matches(line)) throw GradleException(
+            listOf(
+                "--------------------------------",
+                "Inline #if CHEAT is not allowed (${sourceFile.name}:L$lineNumber).",
+                "Use a #if CHEAT ... #endif block instead to keep the main and cheat sources in sync.",
+                "--------------------------------"
+            ).joinToString(separator = "\n")
+        )
 
         when (directive) {
             "#if CHEAT" -> {
@@ -55,9 +80,9 @@ private fun processDirectives(sourceFile: File, variantName: String, stripLineCo
 
             else -> if (include) {
                 val inlineDirective = inlineDirectiveRegex.matchEntire(line)
-                if (inlineDirective != null && (inlineDirective.groupValues[2] == "CHEAT") != isCheat) return@forEachIndexed
+                if (inlineDirective != null && isCheat) return@forEachIndexed
 
-                val content = inlineDirective?.let { it.groupValues[1] + it.groupValues[3] } ?: line
+                val content = inlineDirective?.let { it.groupValues[1] + it.groupValues[2] } ?: line
                 val trimmed = content.trim()
                 if (stripLineComments && trimmed.startsWith("//") && ! trimmed.startsWith(marker)) return@forEachIndexed
 
@@ -85,8 +110,8 @@ private fun Project.preprocessSources(variantName: String, outRoot: File) {
         }
     }
 
-    processTree(file("src/main/kotlin"), File(outRoot, "kotlin"))
-    processTree(file("src/main/java"), File(outRoot, "java"))
+    processTree(File(sourceRoot(), "kotlin"), File(outRoot, "kotlin"))
+    processTree(File(sourceRoot(), "java"), File(outRoot, "java"))
 }
 
 private fun Project.replaceSourceProperties(outRoot: File) {
@@ -102,12 +127,12 @@ private fun Project.replaceSourceProperties(outRoot: File) {
         }
     }
 
-    processTree(file("src/main/kotlin"), File(outRoot, "kotlin"))
-    processTree(file("src/main/java"), File(outRoot, "java"))
+    processTree(File(sourceRoot(), "kotlin"), File(outRoot, "kotlin"))
+    processTree(File(sourceRoot(), "java"), File(outRoot, "java"))
 }
 
 private fun Project.preprocessResources(variantName: String, outRoot: File) {
-    val resourcesIn = file("src/main/resources")
+    val resourcesIn = File(sourceRoot(), "resources")
     if (! resourcesIn.exists()) return
 
     val properties = loadGradleProperties()
@@ -134,11 +159,12 @@ fun Project.registerPreprocessTask(variantName: String): TaskProvider<Task> {
         val outRoot = layout.buildDirectory.dir("preprocessed/$variantName")
         val resourcesOut = layout.buildDirectory.dir("preprocessed/$variantName/resources")
 
+        dependsOnStonecutter()
         inputs.properties(loadGradleProperties())
-        inputs.dir("src/main/kotlin")
-        inputs.dir("src/main/java")
-        inputs.file("src/main/resources/fabric.mod.json5")
-        inputs.file("src/main/resources/${findProperty("mod_id")}.mixins.json5")
+        inputs.dir(File(sourceRoot(), "kotlin"))
+        inputs.dir(File(sourceRoot(), "java"))
+        inputs.file(File(sourceRoot(), "resources/fabric.mod.json5"))
+        inputs.file(File(sourceRoot(), "resources/${findProperty("mod_id")}.mixins.json5"))
         outputs.dir(outRoot)
         outputs.dir(resourcesOut)
 
@@ -154,9 +180,10 @@ fun Project.registerPreprocessMainTask(): TaskProvider<Task> {
     return tasks.register("preprocessMain") {
         val outRoot = layout.buildDirectory.dir("preprocessed/main")
 
+        dependsOnStonecutter()
         inputs.properties(loadGradleProperties())
-        inputs.dir("src/main/kotlin")
-        inputs.dir("src/main/java")
+        inputs.dir(File(sourceRoot(), "kotlin"))
+        inputs.dir(File(sourceRoot(), "java"))
         outputs.dir(outRoot)
 
         doFirst { delete(outRoot.get().asFile) }

@@ -53,7 +53,7 @@ object EtherwarpHelper {
         val zeroPingTeleport = com.github.noamm9.features.impl.misc.ZeroPingCamera
         return zeroPingTeleport.getPredictedPosition() ?: fallback
         //#else
-        //$return fallback
+        //!return fallback
         //#endif
     }
 

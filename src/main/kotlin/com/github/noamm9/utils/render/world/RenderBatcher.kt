@@ -3,7 +3,9 @@ package com.github.noamm9.utils.render.world
 import com.github.noamm9.utils.render.world.batches.FilledBatch
 import com.github.noamm9.utils.render.world.batches.LineBatch
 import com.mojang.blaze3d.vertex.PoseStack
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
 import net.minecraft.client.renderer.SubmitNodeCollector
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer
 import net.minecraft.client.renderer.rendertype.RenderType
 import org.joml.Vector3f
 
@@ -25,6 +27,8 @@ object RenderBatcher {
     private val buffers = arrayOf(Buffers(), Buffers())
     private var active = 0
     private val poseStack = PoseStack()
+
+    @JvmField var hasAlwaysOnTop = false
 
     val tmpVec = Vector3f()
     val tmpDir = Vector3f()
@@ -48,10 +52,16 @@ object RenderBatcher {
         val current = buffers[active]
         var any = false
 
+        // fork: the batch maps are never pruned - a key survives after its data is emptied - so the
+        // always-on-top flag reads live data, not keys. upstream: 26.3 runs the ALWAYS_ON_TOP submit
+        // phase only when this is true (MixinLevelRenderer forces frameHasAlwaysOnTopGizmos).
+        hasAlwaysOnTop = current.filled.any { (type, batch) -> batch.data.isNotEmpty() && type in NoammRenderTypes.alwaysOnTopTypes } ||
+            current.lines.any { (type, batch) -> batch.data.isNotEmpty() && type in NoammRenderTypes.alwaysOnTopTypes }
+
         for (batchData in current.filled.values) {
             if (batchData.data.isEmpty()) continue
             any = true
-            collector.submitCustomGeometry(poseStack, batchData.type) { _, consumer ->
+            collector.submitBatch(batchData.type) { _, consumer ->
                 for (state in batchData.data) {
                     consumer.addVertex(state.x, state.y, state.z)
                     consumer.setColor(state.r, state.g, state.b, state.a)
@@ -62,7 +72,7 @@ object RenderBatcher {
         for (batchData in current.lines.values) {
             if (batchData.data.isEmpty()) continue
             any = true
-            collector.submitCustomGeometry(poseStack, batchData.type) { _, consumer ->
+            collector.submitBatch(batchData.type) { _, consumer ->
                 for (state in batchData.data) {
                     consumer.addVertex(state.x, state.y, state.z)
                     consumer.setColor(state.r, state.g, state.b, state.a)
@@ -79,5 +89,10 @@ object RenderBatcher {
         val next = buffers[active]
         for (batchData in next.filled.values) batchData.data.clear()
         for (batchData in next.lines.values) batchData.data.clear()
+    }
+
+    private fun SubmitNodeCollector.submitBatch(type: RenderType, renderer: SubmitNodeCollector.CustomGeometryRenderer) {
+        val phase = if (type in NoammRenderTypes.alwaysOnTopTypes) SubmitRenderPhases.ALWAYS_ON_TOP else SubmitRenderPhases.AFTER_TERRAIN
+        submitCustom(phase, CustomFeatureRenderer.Submit(poseStack.last().copy(), type, renderer))
     }
 }

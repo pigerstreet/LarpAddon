@@ -1,5 +1,7 @@
 package com.github.noamm9.features.impl.general
 
+import com.github.noamm9.compat.frontLine
+import com.github.noamm9.compat.signUpdatePacket
 import com.github.noamm9.config.ConfigManager
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.ContainerEvent
@@ -22,7 +24,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
-import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.ItemLore
 import net.minecraft.world.level.block.Blocks
@@ -56,7 +57,7 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
             if (screen !is AbstractSignEditScreen) return@register
             val stack = item ?: return@register
             val sign = (screen as IAbstractSignEditScreen).getSign() ?: return@register
-            val lines = Array(4) { i -> sign.frontText.getMessage(i, false).string }
+            val lines = Array(4) { i -> sign.frontLine(i) }
 
             if (lines[1] == "^^^^^^^^^^^^^^^" && lines[2] == "Your auction" && lines[3] == "starting bid") mc.execute {
                 // manually setting the screen so the sign gui won't close
@@ -189,12 +190,7 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
 
         private fun finish() {
             val finalLine0 = parsedValue?.toString() ?: input
-
-            ServerboundSignUpdatePacket(
-                sign.blockPos, true, finalLine0,
-                originalText[1], originalText[2], originalText[3]
-            ).send()
-
+            signUpdatePacket(sign.blockPos, listOf(finalLine0, originalText[1], originalText[2], originalText[3])).send()
             onClose()
             ThreadUtils.async(ConfigManager::save)
         }
