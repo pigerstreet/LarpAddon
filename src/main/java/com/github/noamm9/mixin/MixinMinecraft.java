@@ -25,6 +25,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+//#if LEGIT
+//!import com.github.noamm9.utils.render.LegitEntityVisibility;
+//#endif
+
 //~ if <26.3 'services.MinecraftServicesDiscoveryService' -> 'yggdrasil.YggdrasilAuthenticationService'
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 
@@ -110,7 +114,7 @@ public abstract class MixinMinecraft {
         // something actually wants to glow is ever tested - which is the same cost upstream's cache
         // exists to reduce. Both are kept rather than picking one: the null guard stays here, and
         // the test below now calls upstream's cached helper instead of raycasting directly.
-        //$if (this.player == null) return original;
+        //!if (this.player == null) return original;
         //#endif
 
         // fork: the legit build used to raycast line of sight to every entity being drawn, every frame, before it
@@ -166,11 +170,11 @@ public abstract class MixinMinecraft {
         // already had; it additionally bounds the raycast to 128 blocks, memoises the answer for
         // 100ms per entity and invalidates on world change and entity unload. The placement is the
         // fork's and stays: this still runs only for an entity the event said should glow.
-        //$if ((canceled || wants) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
-        //$    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
-        //$    return original;
-        //$}
-        //$if (canceled) return false;
+        //!if ((canceled || wants) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
+        //!    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
+        //!    return original;
+        //!}
+        //!if (canceled) return false;
         //#endif
 
         glow.noammaddons$isGlowing(wants);

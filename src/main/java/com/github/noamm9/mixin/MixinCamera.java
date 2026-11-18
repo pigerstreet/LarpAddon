@@ -55,4 +55,5 @@ public abstract class MixinCamera {
         // essential zoom changes the fov directly so we divide it to get the scale amount
         return getCustomFOVSlider().getValue().floatValue() / NoammAddons.getMc().options.fov().get().floatValue();
     }
-}//#endif
+}
+//#endif

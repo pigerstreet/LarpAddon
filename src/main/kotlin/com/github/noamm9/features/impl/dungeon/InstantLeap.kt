@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.dungeon
 
 import com.github.noamm9.NoammAddons.mc
+import com.github.noamm9.features.impl.dungeon.leapmenu.LeapMenu
 import com.github.noamm9.mixin.IMinecraft
 import com.github.noamm9.utils.ChatUtils
 import com.github.noamm9.utils.containsOneOf

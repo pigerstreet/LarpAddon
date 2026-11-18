@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.dungeon
 
+import com.github.noamm9.features.impl.dungeon.leapmenu.LeapMenu
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption

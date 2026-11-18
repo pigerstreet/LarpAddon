@@ -4,6 +4,7 @@ package com.github.noamm9.features.impl.misc
 
 import com.github.noamm9.compat.isKeyDown
 import com.github.noamm9.features.Feature
+import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.minecraft.client.KeyMapping
 import net.minecraft.world.entity.player.Input

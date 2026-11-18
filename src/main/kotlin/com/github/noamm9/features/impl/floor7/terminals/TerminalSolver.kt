@@ -87,7 +87,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
     private val borderColor by ColorSetting("Border Color", Color(255, 255, 255))
     private val rainbowBorder by ToggleSetting("Rainbow Border").withDescription("Animate a rainbow gradient around the terminal menu. Opacity follows Border Color.")
-    private val rainbowBorderSpeed by SliderSetting("Rainbow Border Speed", 1.0, 0.1f, 3.0, 0.1).showIf { rainbowBorder.value }
+    private val rainbowBorderSpeed by SliderSetting("Rainbow Border Speed", 1.0, 0.1, 3.0, 0.1).showIf { rainbowBorder.value }
     private val titleColor by ColorSetting("Title Text Color", Color.WHITE)
     private val overlayTextColor by ColorSetting("Overlay Text Color", Color.WHITE)
     private val solutionColor by ColorSetting("Solution Color", Color(0, 255, 0, 130))

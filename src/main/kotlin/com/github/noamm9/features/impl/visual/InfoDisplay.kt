@@ -22,13 +22,6 @@ object InfoDisplay: Feature("Displays the system time, clicks per second, FPS, a
     private val twelveHour by ToggleSetting("12 Hour Clock").showIf { clockDisplay.value }
     private val clockColor by ColorSetting("Clock Color", Color(255, 134, 0), false).showIf { clockDisplay.value }
 
-    /// fork: `ofPattern` parses the pattern and builds a formatter behind it. This sat inside the hud
-    /// lambda, so the clock built one - and threw it away - on every frame it drew, to print a string
-    /// that changes once a second. Both shapes it can take are known up front, and neither holds a
-    /// field whose rendering depends on anything that can change while the game runs.
-    private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
-    private val clockFormatSeconds = DateTimeFormatter.ofPattern("HH:mm:ss")
-
     private val tpsDisplay by ToggleSetting("TPS Display").section("TPS")
     private val tpsColor by ColorSetting("TPS Color", Color(0, 114, 255), false).showIf { tpsDisplay.value }
 
@@ -43,6 +36,10 @@ object InfoDisplay: Feature("Displays the system time, clicks per second, FPS, a
     private val cpsSeparatorColor by ColorSetting("CPS Separator Color", Color(170, 170, 170), false).showIf { cpsDisplay.value }
     private val cpsLabelColor by ColorSetting("CPS Label Color", Color(85, 255, 255), false).showIf { cpsDisplay.value && cpsLabelPosition.value != 2 }
 
+    /// fork: `ofPattern` parses the pattern and builds a formatter behind it. This sat inside the hud
+    /// lambda, so the clock built one - and threw it away - on every frame it drew, to print a string
+    /// that changes once a second. All four shapes it can take are known up front, and none holds a
+    /// field whose rendering depends on anything that can change while the game runs.
     private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
     private val clockFormatSeconds = DateTimeFormatter.ofPattern("HH:mm:ss")
     private val clockFormat12 = DateTimeFormatter.ofPattern("h:mm a")

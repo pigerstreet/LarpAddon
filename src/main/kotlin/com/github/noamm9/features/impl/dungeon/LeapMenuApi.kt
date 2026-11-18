@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.dungeon
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.features.impl.dungeon.leapmenu.LeapMenu
 import com.github.noamm9.ui.utils.Resolution
 import com.github.noamm9.utils.location.LocationUtils
 import net.minecraft.client.gui.GuiGraphicsExtractor

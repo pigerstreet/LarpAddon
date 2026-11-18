@@ -66,13 +66,11 @@ val processedIncludeJarsDir = layout.buildDirectory.dir("processIncludeJars")
 // OUT of shadedGroups so it ships as a public nested jar at 4.8.195: other mods on the instance
 // (quoi, measured 2026-10-18, see FORK.md) resolve classgraph off this jar's shared classpath
 // and die at launch against 6.x. Do not re-add classgraph here without that re-check.
-// fork: okhttp3 is added because the fork's WebUtils.kt uses the ktor OkHttp engine
-// (commit 58bbe33e); okio is already relocated, so okhttp3 must be too or its okio references
-// would break against the relocated copy.
+// fork: WebUtils uses upstream's CIO engine since the multiversion merge; the fork's four OkHttp
+// engine patches were retired with it (see FORK.md). okio stays relocated for ktor's CIO internals.
 val shadedGroups = mapOf(
     "io.ktor" to "io.ktor",
     "com.squareup.okio" to "okio",
-    "com.squareup.okhttp3" to "okhttp3",
     "me.owdding" to "me.owdding.dfu",
     "com.charleskorn.kaml" to "com.charleskorn.kaml",
     "it.krzeminski" to "it.krzeminski.snakeyaml",
@@ -114,8 +112,7 @@ dependencies {
     bundled("me.owdding:item-data-fixer:$datafixer_version") {
         capabilities { requireCapability(datafixerCapability) }
     }
-    // fork: OkHttp engine, not CIO - WebUtils.kt depends on it (58bbe33e).
-    bundled("io.ktor:ktor-client-okhttp-jvm:$ktor_version")
+    bundled("io.ktor:ktor-client-cio-jvm:$ktor_version")
     bundled("io.ktor:ktor-client-content-negotiation-jvm:$ktor_version")
     bundled("io.ktor:ktor-client-encoding:$ktor_version")
     bundled("io.ktor:ktor-serialization-kotlinx-json-jvm:$ktor_version")
