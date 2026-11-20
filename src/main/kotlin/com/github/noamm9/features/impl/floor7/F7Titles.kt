@@ -148,6 +148,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
             if (lightningTicks <= 0L || DungeonListener.currentTime < lightningTicks) return@register
             lightningTicks = 0L
             if (! lightningTimer.value) return@register
+            only(lightningTitle)
             lightningTitle.show("&aStorm's Lightning Ended!")
             SoundUtils.playSound(SoundEvents.NOTE_BLOCK_PLING, 0.25f, 1f)
         }
@@ -179,6 +180,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
 
                         crystalRegex.find(text)?.destructured?.let { (min, max) ->
                             val progress = formatProgress(min.toInt(), max.toInt())
+                            only(crystalTitle)
                             crystalTitle.show("&3Crystal&r($progress)")
                             event.isCanceled = true
                             return@register
@@ -271,6 +273,7 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
 
     private fun showTerminalTitle(title: Triple<String, String, String>) {
         val ticks = terminalTitleDuration.value.toDouble() * 20
+        only(terminalLeft, terminalCenter, terminalRight)
         terminalLeft.show(title.first, ticks)
         terminalCenter.show(title.second, ticks)
         terminalRight.show(title.third, ticks)
@@ -307,7 +310,16 @@ object F7Titles: Feature(name = "F7 Titles", description = "Custom Titles for F7
         )
     }
 
+    /// fork: one F7 title at a time, as before upstream split them into separate elements: showing one hides the others, so
+    /// "Maxor Dead!" replaces "2/2 Crystals" at once instead of drawing over it.
+    private fun only(vararg keep: Title) {
+        for (t in allTitles) if (keep.none { it === t }) t.clear()
+    }
+
+    private val allTitles by lazy { listOf(crystalTitle, witherTitle, lightningTitle, terminalLeft, terminalCenter, terminalRight) }
+
     private fun showTitle(subtitle: String) {
+        only(witherTitle)
         witherTitle.show(subtitle)
         SoundUtils.playSound(SoundEvents.NOTE_BLOCK_PLING, 0.25f, 1f)
     }
