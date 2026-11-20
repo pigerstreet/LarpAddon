@@ -341,7 +341,7 @@ object PartyFinder: Feature(), ICommandProvider {
             if (! inPartyFinder) return@register
             val items = lastPrefetchItems ?: return@register
             val now = System.currentTimeMillis()
-            if (now - lastRetryAt < 5000) return@register
+            if (now - lastRetryAt < 5000 || prefetchRunning.get() || prefetchQueue.isNotEmpty()) return@register // don't pile a retry on one still running
             lastRetryAt = now
             if (showTooltipStats.value.values.any { it }) prefetch(items)
         }

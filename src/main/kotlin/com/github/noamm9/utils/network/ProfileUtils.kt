@@ -23,6 +23,7 @@ import java.util.*
 
 object ProfileUtils {
     private const val mowojang = "https://mowojang.matdoes.dev/"
+    private const val mojangDirect = "https://api.minecraftservices.com/minecraft/profile/lookup/name/"
 
     suspend fun getUUIDbyName(name: String): Result<MojangData> {
         val key = name.lowercase()
@@ -31,15 +32,21 @@ object ProfileUtils {
         // Only a real "no such player" is remembered as a miss: a timeout, 429 or 5xx cached the same way would hide
         // the name for the cache's whole hour after one hiccup.
         var notFound = false
-        val result = WebUtils.get(mowojang + key).mapCatching { response ->
+        suspend fun lookup(url: String, who: String) = WebUtils.get(url).mapCatching { response ->
             if (response.status.value == 204 || response.status.value == 404) {
                 notFound = true
                 throw IOException("$name not found")
             }
-            if (! response.status.isSuccess()) throw IOException("mowojang answered ${response.status.value} for $name")
+            if (! response.status.isSuccess()) throw IOException("$who answered ${response.status.value} for $name")
             val mojangData = response.body<MojangData>()
             MojangCache.addToCache(mojangData)
             return@mapCatching mojangData
+        }
+
+        /// fork: mowojang is a third-party proxy and it was answering 502 for every name (2026-11-20), which failed every
+        /// stats lookup before the stats APIs were even asked. Mojang's own endpoint (same {id, name} body) is the backup.
+        val result = lookup(mowojang + key, "mowojang").let { first ->
+            if (first.isSuccess || notFound) first else lookup(mojangDirect + key, "mojang").let { if (it.isSuccess || notFound) it else first }
         }
 
         if (notFound) MojangCache.addFailedToCache(key)
