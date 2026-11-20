@@ -23,6 +23,7 @@ import java.util.*
 
 object ProfileUtils {
     private const val mowojang = "https://mowojang.matdoes.dev/"
+    @Volatile private var mowojangDownUntil = 0L
     private const val mojangDirect = "https://api.minecraftservices.com/minecraft/profile/lookup/name/"
 
     suspend fun getUUIDbyName(name: String): Result<MojangData> {
@@ -45,8 +46,16 @@ object ProfileUtils {
 
         /// fork: mowojang is a third-party proxy and it was answering 502 for every name (2026-11-20), which failed every
         /// stats lookup before the stats APIs were even asked. Mojang's own endpoint (same {id, name} body) is the backup.
-        val result = lookup(mowojang + key, "mowojang").let { first ->
-            if (first.isSuccess || notFound) first else lookup(mojangDirect + key, "mojang").let { if (it.isSuccess || notFound) it else first }
+        // fork: while mowojang is known to be down (it failed within the last minute) Mojang is asked first, so a lookup does not
+        // wait out a failing proxy every time; the one asked second only runs if the first failed
+        val mowoDown = System.currentTimeMillis() < mowojangDownUntil
+        val primary = if (mowoDown) mojangDirect else mowojang
+        val backup = if (mowoDown) mowojang else mojangDirect
+        val result = lookup(primary + key, if (mowoDown) "mojang" else "mowojang").let { first ->
+            if (first.isSuccess || notFound) first else {
+                if (! mowoDown) mowojangDownUntil = System.currentTimeMillis() + 60_000L
+                lookup(backup + key, if (mowoDown) "mowojang" else "mojang").let { if (it.isSuccess || notFound) it else first }
+            }
         }
 
         if (notFound) MojangCache.addFailedToCache(key)
