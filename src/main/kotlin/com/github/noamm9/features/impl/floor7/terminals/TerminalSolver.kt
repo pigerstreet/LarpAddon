@@ -107,6 +107,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     private val p3sim get() = mc.connection?.serverData?.ip?.contains("p3sim", ignoreCase = true) == true
     private var lastDropTime = System.currentTimeMillis()
+    private var rightHeldInTerm = false // fork: the hold only counts if the press landed in this terminal (the click that opened it must not repeat)
 
     private var cachedMinCol: Int? = null
     private var cachedMinRow: Int? = null
@@ -159,6 +160,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     override fun init() {
         register<TerminalEvent.Open> {
             resetLayout()
+            rightHeldInTerm = false
 
             // (CenterCursorOnMenus already did it when the window opened; this is for it being off)
             val centeredAlready = System.currentTimeMillis() - com.github.noamm9.features.impl.general.CenterCursorOnMenus.lastCenteredAt < 2000
@@ -174,10 +176,15 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             event.isCanceled = true
 
             // fork: hold right click to repeat clicks at Max CPS (PreRender fires every frame while the terminal is open)
-            if (holdRightClick.value && GLFW.glfwGetMouseButton(mc.window.handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS
-                && System.currentTimeMillis() - lastDropTime >= 1000 / maxCps.value) {
-                lastDropTime = System.currentTimeMillis()
-                handler.click()
+            if (rightHeldInTerm) {
+                if (! holdRightClick.value || GLFW.glfwGetMouseButton(mc.window.handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) != GLFW.GLFW_PRESS) rightHeldInTerm = false
+                else {
+                    val now = System.currentTimeMillis()
+                    if (now - lastDropTime >= 1000 / maxCps.value) {
+                        lastDropTime = now
+                        handler.click()
+                    }
+                }
             }
 
             renderTerminal(event.context, handler, TerminalListener.currentItems)
@@ -187,7 +194,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             val handler = TerminalListener.currentHandler ?: return@register
             if (! handler.enabled()) return@register
             event.isCanceled = true
-            if (event.button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) lastDropTime = System.currentTimeMillis() // fork: the press itself is the first click
+            if (event.button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                rightHeldInTerm = true
+                lastDropTime = System.currentTimeMillis() // fork: the press itself is the first click
+            }
             handler.click()
         }
 
