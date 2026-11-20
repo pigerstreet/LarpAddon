@@ -16,6 +16,7 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
+import org.lwjgl.glfw.GLFW
 
 class TerminalSimScreen(private val sim: SimTerminal): Screen(Component.literal("Terminal Simulator")) {
     private val clickedSlots = mutableListOf<TerminalClick>()
@@ -39,11 +40,29 @@ class TerminalSimScreen(private val sim: SimTerminal): Screen(Component.literal(
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) = Unit
 
+    // fork: hold right click repeats at Max CPS, same as the real terminal (see TerminalSolver.holdRightClick)
+    private var rightHeld = false
+    private var lastRightClick = 0L
+
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+        if (rightHeld) {
+            if (! TerminalSolver.holdRightClick.value || GLFW.glfwGetMouseButton(mc.window.handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) != GLFW.GLFW_PRESS) rightHeld = false
+            else {
+                val now = System.currentTimeMillis()
+                if (now - lastRightClick >= 1000 / TerminalSolver.maxCps.value) {
+                    lastRightClick = now
+                    click()
+                }
+            }
+        }
         TerminalSolver.renderTerminal(graphics, terminal, sim.items)
     }
 
     override fun mouseClicked(event: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            rightHeld = true
+            lastRightClick = System.currentTimeMillis()
+        }
         click()
         return true
     }
