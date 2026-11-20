@@ -79,6 +79,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     /// fork: which osu! skin the Osu! slot style draws; its assets live in textures/gui/osu/<skin>/
     private val osuSkin by DropdownSetting("Osu! Skin", 0, OsuSkin.names).showIf { slotStyle.value == 3 }
+    private val osuRingDelay by SliderSetting("Osu! Ring Delay", 40, - 100, 150, 5, "ms").withDescription("Melody: how long after the predicted moment the approach ring closes on the button. Raise it if the ring seems to hit early.").showIf { slotStyle.value == 3 }
     /// fork: osu! tints a hit circle with the combo colour; off draws the skin's own (white) circles, which loses the solver's colours
     private val osuTint by ToggleSetting("Osu! Tint Circles", true).withDescription("Colour the osu! circles with the solver colours. Off draws the skin's own circles.").showIf { slotStyle.value == 3 }
     val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
@@ -437,7 +438,9 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                     osuRingPos = (osuRingPos + osuRingDir * dt / osuRingStepMs * (1f + 1.5f * behind).coerceIn(0.4f, 1.8f)).coerceIn(0f, lastCol)
                     if (osuRingDir == 0 || abs(pos - osuRingPos) > 1.5f) osuRingPos += (pos - osuRingPos) * (1f - exp(- dt / 80f))
                 }
-                osuRingDist = abs(osuRingPos - correct)
+                // fork: the ring lands on the button exactly when the indicator is predicted to, which reads as early (the click still
+                // has to reach the server); Osu! Ring Delay holds the ring back by that many ms of travel (negative = earlier)
+                osuRingDist = abs(osuRingPos - osuRingDir * (osuRingDelay.value / osuRingStepMs) - correct)
                 osuRingRow = row
                 ctx.osuApproach(osuSkin.value, x + 8f, y + 8f, 7.6f + osuRingDist * 3f, Color.WHITE.withAlpha((200 * ((now - osuRingRowAt) / OSU_RING_FADE_MS).coerceIn(0f, 1f)).toInt()))
             }
