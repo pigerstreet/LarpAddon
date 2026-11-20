@@ -85,6 +85,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
     val breakTimeout by SliderSetting("Break Timeout", 500, 300, 800, 50, "ms").withDescription("How long should the solver wait for a click to be confirmed by hypixel")
     val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
+    val heldClickDelay by SliderSetting("Held Click Delay", 90, 50, 250, 5, "ms").withDescription("Minimum time between clicks while holding the drop key or right click. Raise it if the server sometimes doesn't count a click; Max CPS still applies if it is slower.")
     val holdRightClick by ToggleSetting("Hold Right Click", false).withDescription("Holding right click clicks the terminal at Max CPS, like holding the drop key")
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
     private val borderColor by ColorSetting("Border Color", Color(255, 255, 255))
@@ -108,10 +109,9 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     private val p3sim get() = mc.connection?.serverData?.ip?.contains("p3sim", ignoreCase = true) == true
     private var lastDropTime = System.currentTimeMillis()
-    /// fork: a held click (drop key or right click) is never sent faster than the server can answer the last one: a click sent
-    /// before the previous one's slot update has come back is against a stale window and the server drops it. So the gap is Max CPS's
-    /// or your ping (up to 300 ms), whichever is longer.
-    private fun repeatGapMs() = maxOf(1000 / maxCps.value, ServerUtils.currentPing.coerceIn(0L, 300L).toInt())
+    /// fork: terminals are pingless, so the gap between held clicks is not your ping: it is Max CPS's, or Held Click Delay when
+    /// that is longer. A floor of a couple of server ticks keeps two clicks from landing in one tick, which the server counts once.
+    private fun repeatGapMs() = maxOf(1000 / maxCps.value, heldClickDelay.value.toInt())
     private var rightHeldInTerm = false // fork: the hold only counts if the press landed in this terminal (the click that opened it must not repeat)
 
     private var cachedMinCol: Int? = null
