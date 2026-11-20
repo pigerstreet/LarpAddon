@@ -334,7 +334,16 @@ object PartyFinder: Feature(), ICommandProvider {
             }
         }
 
-        register<ContainerEvent.Close> { inPartyFinder = false; prefetchQueue.clear(); PfMenuFeed.close() }
+        register<ContainerEvent.Close> { inPartyFinder = false; prefetchQueue.clear(); lastPrefetchItems = null; PfMenuFeed.close() }
+
+        register<TickEvent.Start> {
+            if (! inPartyFinder) return@register
+            val items = lastPrefetchItems ?: return@register
+            val now = System.currentTimeMillis()
+            if (now - lastRetryAt < 5000) return@register
+            lastRetryAt = now
+            if (showTooltipStats.value.values.any { it }) prefetch(items)
+        }
 
         register<WorldChangeEvent> { kickedPlayers.clear() }
 
@@ -557,7 +566,12 @@ object PartyFinder: Feature(), ICommandProvider {
     private val prefetchQueue = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val prefetchRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    // fork: the menu's last items, re-prefetched every 5 s so a failed lookup is retried while the menu stays open
+    private var lastPrefetchItems: Map<Int, ItemStack>? = null
+    private var lastRetryAt = 0L
+
     private fun prefetch(items: Map<Int, ItemStack>) {
+        lastPrefetchItems = items
         for ((slot, item) in items) {
             if (slot !in headSlots || ! item.`is`(Items.PLAYER_HEAD)) continue
             for (line in item.lore) {

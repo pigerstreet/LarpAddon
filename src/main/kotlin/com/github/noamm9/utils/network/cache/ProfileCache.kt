@@ -14,8 +14,8 @@ object ProfileCache: NetworkCache<String, DungeonStats> {
 
     /// fork: the stats APIs rate-limit (429/503) in bursts, and a failure used to live as long as a success -
     /// the one-hour expireAfterAccess left "(Failed)" next to a player for an hour and never retried. A failed
-    /// lookup now stops counting after 90 s, so the next Party Finder render asks again.
-    private const val FAILED_TTL_MS = 90_000L
+    /// lookup now stops counting after 5 s, so the next Party Finder retry (it re-queues every 5 s) asks again.
+    private const val FAILED_TTL_MS = 5_000L
 
     override fun addToCache(key: String, value: DungeonStats) = storage.put(key.lowercase(), CachedEntry(value))
     override fun addFailedToCache(key: String) = storage.put(key.lowercase(), CachedEntry(null))
