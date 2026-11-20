@@ -108,6 +108,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     private val p3sim get() = mc.connection?.serverData?.ip?.contains("p3sim", ignoreCase = true) == true
     private var lastDropTime = System.currentTimeMillis()
+    /// fork: a held click (drop key or right click) is never sent faster than the server can answer the last one: a click sent
+    /// before the previous one's slot update has come back is against a stale window and the server drops it. So the gap is Max CPS's
+    /// or your ping (up to 300 ms), whichever is longer.
+    private fun repeatGapMs() = maxOf(1000 / maxCps.value, ServerUtils.currentPing.coerceIn(0L, 300L).toInt())
     private var rightHeldInTerm = false // fork: the hold only counts if the press landed in this terminal (the click that opened it must not repeat)
 
     private var cachedMinCol: Int? = null
@@ -181,7 +185,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 if (! holdRightClick.value || GLFW.glfwGetMouseButton(mc.window.handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) != GLFW.GLFW_PRESS) rightHeldInTerm = false
                 else {
                     val now = System.currentTimeMillis()
-                    if (now - lastDropTime >= 1000 / maxCps.value) {
+                    if (now - lastDropTime >= repeatGapMs()) {
                         lastDropTime = now
                         handler.click()
                     }
@@ -208,7 +212,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             if (event.key.equalsOneOf(KeyMappingHelper.getBoundKeyOf(mc.options.keyInventory).value, InputConstants.KEY_ESCAPE)) return@register
             event.isCanceled = true
             if (event.key != KeyMappingHelper.getBoundKeyOf(mc.options.keyDrop).value) return@register
-            if (System.currentTimeMillis() - lastDropTime < 1000 / maxCps.value) return@register
+            if (System.currentTimeMillis() - lastDropTime < repeatGapMs()) return@register
             lastDropTime = System.currentTimeMillis()
 
             handler.click()
