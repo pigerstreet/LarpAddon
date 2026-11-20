@@ -20,6 +20,9 @@ object ProfileCache: NetworkCache<String, DungeonStats> {
     override fun addToCache(key: String, value: DungeonStats) = storage.put(key.lowercase(), CachedEntry(value))
     override fun addFailedToCache(key: String) = storage.put(key.lowercase(), CachedEntry(null))
 
+    /// fork: a Party Finder refresh forgets every failed lookup so they are asked again immediately.
+    fun clearFailed() { storage.asMap().entries.removeIf { it.value.value == null } }
+
     override fun get(key: String): CacheResult<DungeonStats> {
         val k = key.lowercase()
         val entry = storage.getIfPresent(k) ?: return CacheResult.NotFound

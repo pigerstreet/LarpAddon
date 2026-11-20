@@ -329,6 +329,7 @@ object PartyFinder: Feature(), ICommandProvider {
                         inPartyFinder = true
                     }
                 }
+                if (inPartyFinder) ProfileCache.clearFailed() // fork: a refresh/new page asks failed lookups again right away
                 if (inPartyFinder && showTooltipStats.value.values.any { it }) prefetch(event.items)
                 if (inPartyFinder && showMenuButton.value) PfMenuFeed.ensure()
             }
