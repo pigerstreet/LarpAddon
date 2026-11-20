@@ -84,6 +84,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
     val breakTimeout by SliderSetting("Break Timeout", 500, 300, 800, 50, "ms").withDescription("How long should the solver wait for a click to be confirmed by hypixel")
     private val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
+    private val holdRightClick by ToggleSetting("Hold Right Click", false).withDescription("Holding right click clicks the terminal at Max CPS, like holding the drop key")
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
     private val borderColor by ColorSetting("Border Color", Color(255, 255, 255))
     private val rainbowBorder by ToggleSetting("Rainbow Border").withDescription("Animate a rainbow gradient around the terminal menu. Opacity follows Border Color.")
@@ -172,6 +173,13 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             if (! handler.enabled()) return@register
             event.isCanceled = true
 
+            // fork: hold right click to repeat clicks at Max CPS (PreRender fires every frame while the terminal is open)
+            if (holdRightClick.value && GLFW.glfwGetMouseButton(mc.window.handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS
+                && System.currentTimeMillis() - lastDropTime >= 1000 / maxCps.value) {
+                lastDropTime = System.currentTimeMillis()
+                handler.click()
+            }
+
             renderTerminal(event.context, handler, TerminalListener.currentItems)
         }
 
@@ -179,6 +187,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             val handler = TerminalListener.currentHandler ?: return@register
             if (! handler.enabled()) return@register
             event.isCanceled = true
+            if (event.button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) lastDropTime = System.currentTimeMillis() // fork: the press itself is the first click
             handler.click()
         }
 
