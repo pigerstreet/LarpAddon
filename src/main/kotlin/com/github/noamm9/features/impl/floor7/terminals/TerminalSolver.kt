@@ -23,6 +23,8 @@ import com.github.noamm9.ui.utils.Resolution
 import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ColorUtils.isVisable
 import com.github.noamm9.utils.ColorUtils.withAlpha
+import com.github.noamm9.utils.dungeons.DungeonListener
+import com.github.noamm9.utils.dungeons.enums.TerminalSection
 import com.github.noamm9.utils.render.Render2D.drawBorder
 import com.github.noamm9.utils.render.Render2D.drawCapsule
 import com.github.noamm9.utils.render.Render2D.drawCenteredString
@@ -68,6 +70,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val osuHitsound by ToggleSetting("Osu! Hitsound", true).withDescription("With Slot Style Osu!, play osu!'s hit sound instead of the Click Sound.").showIf { soundsEnabled.value }
     private val osuHitsoundVolume by SliderSetting("Osu! Hitsound Volume", 0.6f, 0f, 1f, 0.05f).showIf { soundsEnabled.value && osuHitsound.value }
     private val osuHitSoundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(NoammAddons.MOD_ID, "osu_hit"))
+    private val complitionSound = createSoundSettings("Sound", SoundEvents.NOTE_BLOCK_HARP.value()) { soundsEnabled.value }
 
     private val scale by SliderSetting("Custom Menu's Scale", 1f, 0.1f, 2f, 0.01f).section("Settings - UI")
     /// fork: puts the cursor in the middle of the screen whenever a terminal opens.
@@ -113,6 +116,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     /// that is longer. A floor of a couple of server ticks keeps two clicks from landing in one tick, which the server counts once.
     private fun repeatGapMs() = maxOf(1000 / maxCps.value, heldClickDelay.value.toInt())
     private var rightHeldInTerm = false // fork: the hold only counts if the press landed in this terminal (the click that opened it must not repeat)
+    private var cancelSound = false
 
     private var cachedMinCol: Int? = null
     private var cachedMinRow: Int? = null
@@ -172,6 +176,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             if (centerCursor.value && ! centeredAlready && event.handler.enabled()) mc.execute {
                 GLFW.glfwSetCursorPos(mc.window.handle(), mc.window.screenWidth / 2.0, mc.window.screenHeight / 2.0)
             }
+            cancelSound = false
         }
 
         register<ScreenEvent.PreRender> {
@@ -220,7 +225,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
         register<MainThreadPacketReceivedEvent.Pre> {
             if (! soundsEnabled.value) return@register
-            if (! TerminalListener.inTerm) return@register
+            if (! TerminalListener.inTerm && ! cancelSound) return@register
             val packet = event.packet as? ClientboundSoundPacket ?: return@register
             if (p3sim) {
                 if (packet.sound.value() != SoundEvents.EXPERIENCE_ORB_PICKUP) return@register
@@ -231,6 +236,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 if (packet.volume != 8f || packet.pitch != 4.047619f) return@register
             }
 
+            if (cancelSound) cancelSound = false
             event.isCanceled = true
         }
 
@@ -239,6 +245,14 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             if (! TerminalListener.inTerm) return@register
             if (event.packet !is ServerboundContainerClickPacket) return@register
             playClickSound()
+        }
+
+        register<DungeonEvent.TerminalStageEvent.Task> {
+            if (! soundsEnabled.value) return@register
+            if (event.task != TerminalSection.Task.TERMINAL) return@register
+            if (event.player != DungeonListener.thePlayer) return@register
+            cancelSound = true
+            playCompSound()
         }
     }
 
@@ -560,6 +574,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             SoundUtils.playSound(osuHitSoundEvent, osuHitsoundVolume.value, 1f)
         }
         else clickSound.invoke()
+    }
+
+    fun playCompSound() {
+        if (soundsEnabled.value) complitionSound.invoke()
     }
 
     fun Terminal.hoveredClick(): TerminalClick? {
