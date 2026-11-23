@@ -1256,3 +1256,14 @@ sandbox a socket closed while a thread polls it is a fatal `EXCEPTION_INVALID_HA
 raised request timeout above. The websocket already ran on HTTP/1.1.
 
 Notes for when this conflicts: keep the one `protocols(...)` line inside the `engine { config { } }` block.
+
+## Terminal completion sound named apart from the Click Sound
+
+Upstream 7327e33f added a second `createSoundSettings` block to TerminalSolver named just "Sound", whose Volume/Pitch/Play
+Sound rows carry the same names as the Click Sound's. Settings save by name, so the two blocks shared one saved Volume and
+Pitch, and in the GUI the new block read as a duplicate of the click sound (owner, 2026-11-23: "I dont see the terminal
+completion sound"). `createSoundSettings` takes an optional `labelPrefix` (default empty, every other caller unchanged);
+TerminalSolver's block is "Completion Sound" with "Completion Volume" / "Completion Pitch" / "Play Completion Sound".
+
+Notes for when this conflicts: keep the `labelPrefix` parameter (before `showIf`, so trailing-lambda callers still compile)
+and the TerminalSolver call's name and prefix.

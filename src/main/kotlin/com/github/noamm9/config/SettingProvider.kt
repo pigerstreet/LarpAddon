@@ -11,11 +11,13 @@ interface SettingProvider {
 
     fun getSettingByName(key: String?) = configSettings.find { it.jsonName == key && it is Savable }
 
-    fun createSoundSettings(name: String, sound: SoundEvent, showIf: () -> Boolean = { true }): ButtonSetting {
+    /// fork: [labelPrefix] names a second sound block in one feature apart ("Completion Volume"); settings save by name,
+    /// so two plain "Volume" sliders in one feature share one saved value. Empty keeps every existing name.
+    fun createSoundSettings(name: String, sound: SoundEvent, labelPrefix: String = "", showIf: () -> Boolean = { true }): ButtonSetting {
         val sound = SoundSetting(name, sound).withDescription("The internal Minecraft sound key to play.").showIf(showIf)
-        val volume = SliderSetting("Volume", 0.5f, 0f, 1f, 0.1f).withDescription("The loudness of the sound.").showIf(showIf)
-        val pitch = SliderSetting("Pitch", 1f, 0f, 2f, 0.1f).withDescription("The pitch/frequency of the sound.").showIf(showIf)
-        val play = ButtonSetting("Play Sound", false) {
+        val volume = SliderSetting("${labelPrefix}Volume", 0.5f, 0f, 1f, 0.1f).withDescription("The loudness of the sound.").showIf(showIf)
+        val pitch = SliderSetting("${labelPrefix}Pitch", 1f, 0f, 2f, 0.1f).withDescription("The pitch/frequency of the sound.").showIf(showIf)
+        val play = ButtonSetting(if (labelPrefix.isEmpty()) "Play Sound" else "Play ${labelPrefix}Sound", false) {
             mc.execute { repeat(5) { SoundUtils.playSound(sound.value, volume.value, pitch.value) } }
         }.withDescription("Click to test the current sound configuration.").showIf(showIf)
 
