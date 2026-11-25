@@ -33,6 +33,10 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
     private val loadoutMenuRegex = Regex("""^\(\d+/\d+\) Loadouts$""")
     private var lastClick = System.currentTimeMillis()
     private var inLoadoutMenu = false
+    /// fork: Engineer Client's 50 Ping Menus shows a cached Loadouts menu under this container id before the real one opens. Clicks on
+    /// it are queued by Engineer Client and replayed into the real menu, so the binds work on it too; without Engineer Client the id never matches.
+    private const val FAKE_MENU_ID = 1_000_050
+    private val inFakeMenu get() = player.containerMenu.containerId == FAKE_MENU_ID && mc.gui.screen()?.title?.unformattedText?.matches(loadoutMenuRegex) == true
     @Volatile private var pendingAutoClose = false
     private val slots = listOf(
         14, 15, 16,
@@ -68,7 +72,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
         }
 
         register<ContainerEvent.Keyboard> {
-            if (! inLoadoutMenu) return@register
+            if (! inLoadoutMenu && ! inFakeMenu) return@register
             if (System.currentTimeMillis() - lastClick < 300) return@register
             if (event.key.equalsOneOf(InputConstants.KEY_ESCAPE, KeyMappingHelper.getBoundKeyOf(mc.options.keyInventory).value)) return@register
             val index = if (useHotbarBinds.value) hotbarKeyMap[event.key] ?: return@register
@@ -78,7 +82,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
         }
 
         register<ContainerEvent.MouseClick> {
-            if (! inLoadoutMenu) return@register
+            if (! inLoadoutMenu && ! inFakeMenu) return@register
             if (System.currentTimeMillis() - lastClick < 300) return@register
             if (event.button.equalsOneOf(InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOUSE_BUTTON_RIGHT)) return@register
             val index = if (useHotbarBinds.value) hotbarKeyMap[event.button] ?: return@register
@@ -89,7 +93,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
 
         register<ContainerEvent.SlotClick> {
             if (! blockBarrierClick.value) return@register
-            if (! inLoadoutMenu) return@register
+            if (! inLoadoutMenu && ! inFakeMenu) return@register
             if (event.slotId != 49) return@register
             event.isCanceled = true
         }
@@ -97,10 +101,17 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
 
     private fun click(index: Int) {
         val slot = slots[index].takeIf(::isSlotEquipable) ?: return
+        val onFake = inFakeMenu /// fork
         GuiUtils.clickSlot(slot, GuiUtils.ButtonType.LEFT)
 
         lastClick = System.currentTimeMillis()
         if (closeAfterUse.value && keepOpenSlots["Slot ${index + 1}"] != true) {
+            /// fork: closing the cached menu through its screen makes Engineer Client replay the queued click and close the real one unseen;
+            /// closeContainer() here would send a close packet for the fake container id.
+            if (onFake) {
+                mc.gui.screen()?.onClose()
+                return
+            }
             player.closeContainer()
             ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
             pendingAutoClose = true

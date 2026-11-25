@@ -1279,3 +1279,15 @@ Off by default: `TerminalSolver.instantGui`. Hooks in TerminalListener: `Instant
 
 Notes for when this conflicts: keep the `else { interactCooldown = 15; InstantGui.show() }` branch in `hit()`, the two
 one-line hooks, and the `instantGui` setting above Slot Gap.
+
+## Loadout Keybinds work on Engineer Client's cached Loadouts menu (50 Ping Menus)
+
+Engineer Client's 50 Ping Menus (threshold 0 ms here) shows a cached copy of `/loadouts` under container id 1000050 before the real menu
+opens, and queues clicks made in it, replaying them into the real menu. `LoadoutKeybinds` only armed itself from the real
+`ClientboundOpenScreenPacket`, so the binds did nothing on the cached menu. `inFakeMenu` (container id 1000050 and a Loadouts title) now
+also arms the Keyboard / MouseClick / barrier-block handlers; `GuiUtils.clickSlot` already uses the current container id, so the click is
+queued by Engineer Client. Auto Close On Use closes the cached menu through `screen.onClose()` (Engineer Client then replays the click and
+closes the real menu unseen) instead of `closeContainer()`, which would send a close packet for the fake id. Without Engineer Client the id
+never matches and nothing changes.
+
+Notes for when this conflicts: keep `inFakeMenu`, the three `! inLoadoutMenu && ! inFakeMenu` guards and the `onFake` branch in `click()`.
