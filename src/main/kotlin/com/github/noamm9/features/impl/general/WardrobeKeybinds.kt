@@ -27,7 +27,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
     private val wardrobeMenuRegex = Regex("""^\(\d+/\d+\) Armor Sets$""")
     private var lastClick = System.currentTimeMillis()
     private var inWardrobeMenu = false
-    private var pendingAutoClose = false
+    @Volatile private var pendingAutoClose = false /// fork: @Volatile, written from the timeout thread
     /// fork: the cached Armor Sets menu of Engineer Client's 50 Ping Menus (see PingMenusCompat): clicks on it are queued and replayed into the real one.
     private val inFakeMenu get() = PingMenusCompat.isFakeMenu(wardrobeMenuRegex)
     /// fork: set when the cached menu was closed with a click queued; armed into [pendingAutoClose] once Engineer Client has replayed the
@@ -52,6 +52,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         register<PacketEvent.Sent> {
             if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
                 armAfterFakeClose = false
+                inWardrobeMenu = false // the real menu is closed now; if Hypixel does not re-open it nothing else would clear this
                 pendingAutoClose = true
                 ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
                 return@register

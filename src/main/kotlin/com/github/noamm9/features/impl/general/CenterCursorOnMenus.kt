@@ -78,6 +78,8 @@ object CenterCursorOnMenus: Feature("Moves your cursor to the middle of the scre
         // Reset ran for it: centre straight away.
         register<MainThreadPacketReceivedEvent.Post> {
             val packet = event.packet as? ClientboundOpenScreenPacket ?: return@register
+            /// fork: Engineer Client cancels the open of a menu you closed on its cached copy (it is clicked and closed unseen): no screen, nothing to centre on.
+            if (mc.gui.screen() !is AbstractContainerScreen<*>) return@register
             val title = packet.title.string
             val now = System.currentTimeMillis()
             // A menu that replaces a menu (equipping armor or equipment in /stats, a wardrobe slot, the SkyBlock menu's

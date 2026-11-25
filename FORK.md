@@ -1305,3 +1305,7 @@ Same cause as above. `WardrobeKeybinds` gets `inFakeMenu` (Armor Sets title), th
 (no open-screen packet has arrived by then); the real menu that replaces it keeps the cursor where it is, as for any menu replacing a menu.
 
 Notes for when this conflicts: keep the `/// fork` blocks in `WardrobeKeybinds` and the `isFakeMenu` branch in `CenterCursorOnMenus`'s TickEvent.End handler.
+
+Review fixes: the armed `PacketEvent.Sent` branch also clears `inLoadoutMenu` / `inWardrobeMenu` (it returns before the usual reset, and Engineer Client's
+cancelled real open had set the flag, so without this the bound keys were swallowed in other container screens until the next menu); `CenterCursorOnMenus`'s
+open-screen Post handler returns when no container screen exists (Engineer Client cancelled the open); `WardrobeKeybinds.pendingAutoClose` is @Volatile.

@@ -59,6 +59,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
         register<PacketEvent.Sent> {
             if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
                 armAfterFakeClose = false
+                inLoadoutMenu = false // the real menu is closed now; if Hypixel does not re-open it nothing else would clear this
                 pendingAutoClose = true
                 ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
                 return@register
