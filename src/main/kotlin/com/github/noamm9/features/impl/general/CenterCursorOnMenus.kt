@@ -58,7 +58,15 @@ object CenterCursorOnMenus: Feature("Moves your cursor to the middle of the scre
         // The chat screen closes after the command is sent and NoFrills stores the cursor then, so seed again each tick
         // until the menu arrives.
         register<TickEvent.End> {
-            if (pendingUntil != 0L && System.currentTimeMillis() <= pendingUntil) seedNoFrills()
+            if (pendingUntil != 0L && System.currentTimeMillis() <= pendingUntil) {
+                seedNoFrills()
+                /// fork: Engineer Client's 50 Ping Menus shows a cached copy of the menu before any open-screen packet, so centre on that
+                /// (the real menu then replaces a container screen and keeps the cursor where it is).
+                if (PingMenusCompat.isFakeMenu && mc.gui.screen() is AbstractContainerScreen<*>) {
+                    pendingUntil = 0L
+                    center(System.currentTimeMillis())
+                }
+            }
         }
 
         // Whether a container screen was up when the open-screen packet arrived (checked before the packet replaces it).

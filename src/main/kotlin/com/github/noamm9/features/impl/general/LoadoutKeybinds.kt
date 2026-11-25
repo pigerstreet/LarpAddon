@@ -33,10 +33,11 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
     private val loadoutMenuRegex = Regex("""^\(\d+/\d+\) Loadouts$""")
     private var lastClick = System.currentTimeMillis()
     private var inLoadoutMenu = false
-    /// fork: Engineer Client's 50 Ping Menus shows a cached Loadouts menu under this container id before the real one opens. Clicks on
-    /// it are queued by Engineer Client and replayed into the real menu, so the binds work on it too; without Engineer Client the id never matches.
-    private const val FAKE_MENU_ID = 1_000_050
-    private val inFakeMenu get() = player.containerMenu.containerId == FAKE_MENU_ID && mc.gui.screen()?.title?.unformattedText?.matches(loadoutMenuRegex) == true
+    /// fork: the cached Loadouts menu of Engineer Client's 50 Ping Menus (see PingMenusCompat): clicks on it are queued and replayed into the real one.
+    private val inFakeMenu get() = PingMenusCompat.isFakeMenu(loadoutMenuRegex)
+    /// fork: set when the cached menu was closed with a click queued; armed into [pendingAutoClose] once Engineer Client has replayed the
+    /// click and closed the real menu (its close packet), so the menu Hypixel re-opens after the equip is closed too, but the first real open is not.
+    @Volatile private var armAfterFakeClose = false
     @Volatile private var pendingAutoClose = false
     private val slots = listOf(
         14, 15, 16,
@@ -56,6 +57,12 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
         }
 
         register<PacketEvent.Sent> {
+            if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
+                armAfterFakeClose = false
+                pendingAutoClose = true
+                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                return@register
+            }
             if (! inLoadoutMenu) return@register
             if (event.packet !is ServerboundContainerClosePacket) return@register
             inLoadoutMenu = false
@@ -109,6 +116,8 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             /// fork: closing the cached menu through its screen makes Engineer Client replay the queued click and close the real one unseen;
             /// closeContainer() here would send a close packet for the fake container id.
             if (onFake) {
+                armAfterFakeClose = true
+                ThreadUtils.setTimeout(3000) { armAfterFakeClose = false }
                 mc.gui.screen()?.onClose()
                 return
             }

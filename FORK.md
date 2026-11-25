@@ -1291,3 +1291,17 @@ closes the real menu unseen) instead of `closeContainer()`, which would send a c
 never matches and nothing changes.
 
 Notes for when this conflicts: keep `inFakeMenu`, the three `! inLoadoutMenu && ! inFakeMenu` guards and the `onFake` branch in `click()`.
+
+The auto-close has one more step: Hypixel re-opens the menu after an equip, and `pendingAutoClose` is what closes that re-open. It cannot
+be armed at the click (the first real open would be closed before Engineer Client replays the queued click), so the `onFake` branch sets
+`armAfterFakeClose`, and the `PacketEvent.Sent` handler arms `pendingAutoClose` when Engineer Client's own close packet for the real menu
+goes out (that is after the replay). New `general/PingMenusCompat.kt` holds the container id and the `isFakeMenu` checks.
+
+## Wardrobe Keybinds and Center Cursor On Menus on the cached menu
+
+Same cause as above. `WardrobeKeybinds` gets `inFakeMenu` (Armor Sets title), the two `! inWardrobeMenu && ! inFakeMenu` guards, the same
+`armAfterFakeClose` step in its `PacketEvent.Sent` handler, and `closeAfterReopen()` closes the cached menu through its screen. In
+`CenterCursorOnMenus` the tick handler that seeds NoFrills' cursor also centres the cursor once the cached menu is the open container
+(no open-screen packet has arrived by then); the real menu that replaces it keeps the cursor where it is, as for any menu replacing a menu.
+
+Notes for when this conflicts: keep the `/// fork` blocks in `WardrobeKeybinds` and the `isFakeMenu` branch in `CenterCursorOnMenus`'s TickEvent.End handler.

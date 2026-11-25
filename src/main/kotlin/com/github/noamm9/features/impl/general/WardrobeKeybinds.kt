@@ -28,6 +28,11 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
     private var lastClick = System.currentTimeMillis()
     private var inWardrobeMenu = false
     private var pendingAutoClose = false
+    /// fork: the cached Armor Sets menu of Engineer Client's 50 Ping Menus (see PingMenusCompat): clicks on it are queued and replayed into the real one.
+    private val inFakeMenu get() = PingMenusCompat.isFakeMenu(wardrobeMenuRegex)
+    /// fork: set when the cached menu was closed with a click queued; armed into [pendingAutoClose] once Engineer Client has replayed the
+    /// click and closed the real menu (its close packet), so the menu Hypixel re-opens after the equip is closed too, but the first real open is not.
+    @Volatile private var armAfterFakeClose = false
     private val keyMap = listOf(36, 37, 38, 39, 40, 41, 42, 43, 44)
 
     private val hotbarKeyMap by lazy {
@@ -45,6 +50,12 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         }
 
         register<PacketEvent.Sent> {
+            if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
+                armAfterFakeClose = false
+                pendingAutoClose = true
+                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                return@register
+            }
             if (event.packet is ServerboundContainerClosePacket && inWardrobeMenu) {
                 inWardrobeMenu = false
                 pendingAutoClose = false
@@ -61,7 +72,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         }
 
         register<ContainerEvent.Keyboard> {
-            if (! inWardrobeMenu) return@register
+            if (! inWardrobeMenu && ! inFakeMenu) return@register
             if (System.currentTimeMillis() - lastClick < 300) return@register
             if (event.key.equalsOneOf(InputConstants.KEY_ESCAPE, KeyMappingHelper.getBoundKeyOf(mc.options.keyInventory).value)) return@register
             val index = if (useHotbarBinds.value) hotbarKeyMap[event.key] ?: return@register
@@ -78,7 +89,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         }
 
         register<ContainerEvent.MouseClick> {
-            if (! inWardrobeMenu) return@register
+            if (! inWardrobeMenu && ! inFakeMenu) return@register
             if (System.currentTimeMillis() - lastClick < 300) return@register
             if (event.button.equalsOneOf(InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.MOUSE_BUTTON_MIDDLE)) return@register
             val index = if (useHotbarBinds.value) hotbarKeyMap[event.button] ?: return@register
@@ -98,6 +109,12 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
     private fun isSlotEquipped(slot: Int) = player.containerMenu.slots[slot].item.`is`(Items.DYE.lime())
 
     fun closeAfterReopen() {
+        if (PingMenusCompat.isFakeMenu) { /// fork: through the cached menu's screen, see LoadoutKeybinds.click
+            armAfterFakeClose = true
+            ThreadUtils.setTimeout(3000) { armAfterFakeClose = false }
+            mc.gui.screen()?.onClose()
+            return
+        }
         player.closeContainer()
         ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
         pendingAutoClose = true
