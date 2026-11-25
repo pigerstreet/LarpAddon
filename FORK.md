@@ -1267,3 +1267,15 @@ TerminalSolver's block is "Completion Sound" with "Completion Volume" / "Complet
 
 Notes for when this conflicts: keep the `labelPrefix` parameter (before `showIf`, so trailing-lambda callers still compile)
 and the TerminalSolver call's name and prefix.
+
+## Open GUI Instantly (ported from Engineer Client's Terminals)
+
+The owner uses LarpAddon's terminal solver, not Engineer Client's, so Engineer Client's "Open GUI Instantly" lives here too
+(owner, 2026-11-25). New `terminals/InstantGui.kt`: when a click on an "Inactive Terminal" stand goes out and no screen is
+open, a blank `WaitScreen` opens at once so the mouse is free before Hypixel's window arrives; the real window replaces it.
+It closes itself when Hypixel says the terminal is already completed or unresponsive, or after 400 ms + 2 x average ping.
+Off by default: `TerminalSolver.instantGui`. Hooks in TerminalListener: `InstantGui.show()` where the click is let through,
+`tick()` in the server-tick handler, and a `ChatMessageEvent` handler.
+
+Notes for when this conflicts: keep the `else { interactCooldown = 15; InstantGui.show() }` branch in `hit()`, the two
+one-line hooks, and the `instantGui` setting above Slot Gap.

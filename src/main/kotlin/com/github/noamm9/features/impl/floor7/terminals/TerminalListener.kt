@@ -83,7 +83,11 @@ object TerminalListener: ISelfInit {
                 val entity = mc.level?.getEntity(id) as? ArmorStand ?: return
                 if (entity.displayName.unformattedText != "Inactive Terminal") return
 
-                if (interactCooldown > 0 || lastWindowId != - 1) event.isCanceled = true else interactCooldown = 15
+                if (interactCooldown > 0 || lastWindowId != - 1) event.isCanceled = true
+                else {
+                    interactCooldown = 15
+                    InstantGui.show() /// fork
+                }
             }
 
             when (event.packet) {
@@ -101,6 +105,7 @@ object TerminalListener: ISelfInit {
 
         EventBus.register<TickEvent.Server> {
             if (interactCooldown > 0) interactCooldown --
+            InstantGui.tick() /// fork
 
             val click = lastClick ?: return@register
             val handler = currentHandler ?: return@register
@@ -113,6 +118,8 @@ object TerminalListener: ISelfInit {
             clickedSlots.clear()
             lastClick = System.currentTimeMillis()
         }
+
+        EventBus.register<ChatMessageEvent> { InstantGui.onChat(event.component.string) } /// fork
 
         EventBus.register<WorldChangeEvent> { reset() }
     }

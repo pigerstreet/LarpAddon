@@ -75,7 +75,9 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val scale by SliderSetting("Custom Menu's Scale", 1f, 0.1f, 2f, 0.01f).section("Settings - UI")
     /// fork: puts the cursor in the middle of the screen whenever a terminal opens.
     val centerCursor by ToggleSetting("Center Cursor", true).withDescription("Moves your cursor to the middle of the screen when a terminal opens.")
-    private val slotGap by SliderSetting("Slot Gap", 0f, 0f, 8f, 0.5f, "px")
+    /// fork: ported from Engineer Client's Open GUI Instantly; see InstantGui.
+    val instantGui by ToggleSetting("Open GUI Instantly", false).withDescription("A blank screen as soon as you click a terminal, so your mouse is free before Hypixel's window arrives; the slots fill in when it does.")
+    private val slotGap bySliderSetting("Slot Gap", 0f, 0f, 8f, 0.5f, "px")
     private val padding by SliderSetting("Padding", 2f, 0f, 12f, 0.5f, "px")
     private val slotStyle by DropdownSetting("Slot Style", 0, listOf("Rect", "Bordered-Rect", "Button", "Osu!"))
     val osuStyle get() = slotStyle.value == 3
