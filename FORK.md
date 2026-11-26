@@ -1309,3 +1309,14 @@ Notes for when this conflicts: keep the `/// fork` blocks in `WardrobeKeybinds` 
 Review fixes: the armed `PacketEvent.Sent` branch also clears `inLoadoutMenu` / `inWardrobeMenu` (it returns before the usual reset, and Engineer Client's
 cancelled real open had set the flag, so without this the bound keys were swallowed in other container screens until the next menu); `CenterCursorOnMenus`'s
 open-screen Post handler returns when no container screen exists (Engineer Client cancelled the open); `WardrobeKeybinds.pendingAutoClose` is @Volatile.
+
+## Simon Says Auto Start: Start After Countdown
+
+`SimonSays.kt` Auto Start used to fire at Goldor's line plus Start Delay, tuned by Auto Tune. Engineer Client's P3 Start Countdown (`DevStartCountdown`) is the
+more accurate clock: Storm's death line arms 60 server ticks (the "son" line re-arms it at 18), and GO is when `ticksLeft - pingLag <= 0`, where `pingLag` is the
+largest of the last 40 server ticks' ping in ticks. New settings `Start After Countdown` (default on) and `Countdown Offset` (ms, first click only). `countdownGo()`
+aim-checks on the main thread and then clicks `Start Clicks` times, `Start Click Delay` ticks apart. Start Delay, Tuned Ping, Auto Tune and Server Tick Clicks are
+not used on this path (`tuneRun` is false, so no tuning). Goldor's line only runs the old path when the countdown was never armed or never fired (Storm's line missed).
+
+Notes for when this conflicts: keep the two extra settings, the Storm-line and `TickEvent.Server` handlers, the `handled` early return in the Goldor-line
+handler, and `countdownGo()` with its `cdTicks`/`cdFired`/`pingTicks` state. Needs the game: whether GO lines up with the accept window; tune with Countdown Offset.

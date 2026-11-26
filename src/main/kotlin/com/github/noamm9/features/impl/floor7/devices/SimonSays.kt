@@ -61,6 +61,9 @@ object SimonSays: Feature("Simon Says Solver") {
     private val learned by SliderSetting("Learned Offset", 0, -60, 200, 1).withDescription("ms Auto Tune has added to the click wait, on top of a built-in base of 330 ms (the ping the first click is timed for). Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
     private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { autoStart.value && autoTune.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
+    // fork: engineerClient's P3 Start Countdown, as the trigger
+    private val afterCountdown by ToggleSetting("Start After Countdown", true).withDescription("Starts when the P3 start countdown over devices 1-3 reaches GO (60 server ticks after Storm's death line, minus your ping in ticks, the same count engineerClient shows) instead of after Goldor's line. Start Delay, Tuned Ping and Auto Tune are not used then; Start Click Delay and Start Clicks still are. Falls back to Goldor's line if Storm's line was missed.").showIf { autoStart.value }
+    private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 300, 5).withDescription("ms added to the first click after the countdown reaches GO.").showIf { autoStart.value && afterCountdown.value }
     //#endif
 
     private val alertsEnabled by ToggleSetting("Alerts Enabled", true).section("Alerts")
@@ -158,10 +161,34 @@ object SimonSays: Feature("Simon Says Solver") {
         }
 
         //#if CHEAT
+        // fork: P3 start countdown (engineerClient's DevStartCountdown): armed by Storm's death line, ends pingLag server ticks early
+        register<ChatMessageEvent> {
+            if (! autoStart.value || ! afterCountdown.value) return@register
+            if (! LocationUtils.inBoss || LocationUtils.dungeonFloorNumber != 7) return@register
+            when (event.unformattedText) {
+                stormDeadLine -> { cdTicks = 60; cdFired = false }
+                stormSonLine -> { cdTicks = 60 - 42; cdFired = false }
+            }
+        }
+
+        register<TickEvent.Server> {
+            if (! autoStart.value || ! afterCountdown.value) return@register
+            pingTicks.addLast(((ServerUtils.averagePing + 49) / 50).toInt())
+            if (pingTicks.size > 40) pingTicks.removeFirst()
+            val pingLag = pingTicks.maxOrNull() ?: 0
+            if (cdTicks < 0) return@register
+            if (cdTicks > 0) cdTicks --
+            if (cdTicks - pingLag <= 0) countdownGo()
+        }
+
         register<ChatMessageEvent> {
             if (! autoStart.value) return@register
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
+            // fork: the countdown already started the device (or is disarmed); only a missed Storm line falls through to the old trigger
+            val handled = cdFired
+            cdTicks = - 1; cdFired = false
+            if (handled) return@register
             lineAt = System.nanoTime()
             dbg("goldor line: clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} tunedPing=${tunedPing.value} serverTicks=${serverTickClicks.value} avgPing=${ServerUtils.averagePing} curPing=${ServerUtils.currentPing} tps=${ServerUtils.tps} aim=${PlayerUtils.getSelectionBlock()}")
             // fork: a player standing in the crosshair no longer hides the button from the aim check
@@ -411,6 +438,29 @@ object SimonSays: Feature("Simon Says Solver") {
         return hit.takeIf { it.type == HitResult.Type.BLOCK && it.blockPos == startButton }
     }
 
+    private val stormDeadLine = "[BOSS] Storm: I should have known that I stood no chance."
+    private val stormSonLine = "[BOSS] Storm: At least my son died by your hands."
+    // server ticks left on the P3 start countdown, -1 = not armed; written on the netty thread, read on both
+    @Volatile private var cdTicks = - 1
+    @Volatile private var cdFired = false
+    private val pingTicks = java.util.ArrayDeque<Int>()
+
+    /** fork: the countdown hit GO: aim-check and click on the main thread, the first click Countdown Offset ms later, then Start Click Delay ticks apart. */
+    private fun countdownGo() {
+        cdFired = true; cdTicks = - 1
+        lineAt = System.nanoTime()
+        mc.execute {
+            val aimed = PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null
+            dbg("countdown GO: aimed=$aimed clicks=${startClicks.value} clickDelay=${startClickDelay.value} offset=${countdownOffset.value} avgPing=${ServerUtils.averagePing} tps=${ServerUtils.tps}")
+            tuneRun = false
+            clicksFired = 0
+            if (aimed) repeat(startClicks.value) {
+                val n = it + 1
+                ThreadUtils.setTimeout((countdownOffset.value + it * startClickDelay.value * 50f).toLong()) { mc.execute { startClick(n) } }
+            }
+        }
+    }
+
     // fork: Auto Tune state: this run's clicks were ours and timed in ms, how many have fired, skips in a row
     private var tuneRun = false
     private var clicksFired = 0
@@ -457,6 +507,9 @@ object SimonSays: Feature("Simon Says Solver") {
     //#endif
 
     private fun reset() {
+        //#if CHEAT
+        cdTicks = - 1; cdFired = false
+        //#endif
         serverTickListener.unregister()
         lastKnownPositions.clear()
         thingsDone = 0
