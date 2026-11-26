@@ -1340,3 +1340,10 @@ Not queued: left clicks, and the Auto Start click that goes through `useItemOn` 
 
 Notes for when this conflicts: keep `queuing` / `late` and the two `//#if CHEAT` blocks in `handleClick`, `clickQueue`, `enqueueClick`, `sendQueuedClick` and the
 `TickEvent.Server` hop. Needs the game: whether replaying through `useItemOn` lands one per server tick under real lag.
+
+## Hub Map: hardcoded image
+
+`src/main/resources/assets/noammaddons/hub-map.png` is the owner's FACEITSync card (1081x354, scaled to 1664 wide and centred on a transparent
+1664x896 canvas so neither Crop nor Fit cuts it). `HubMap.reload()` always calls `loadDefault()`: the Image dropdown and Image URL are ignored.
+
+Notes for when this conflicts: keep our `hub-map.png` and the single `loadDefault()` line in `reload()`; take upstream's other changes.

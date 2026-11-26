@@ -133,8 +133,7 @@ object HubMap: Feature("Replaces the SkyBlock Hub world map with a custom image.
                 mc.textureManager.release(location)
                 textureLoaded = false
             }
-            if (image.value == 0) loadDefault()
-            else loadFromUrl(imageUrl.value, force)
+            loadDefault() /// fork: hardcoded to the bundled hub-map.png (owner's card); Image/URL are ignored
         }
     }
 
