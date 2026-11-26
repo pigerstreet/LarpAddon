@@ -162,6 +162,9 @@ object SimonSays: Feature("Simon Says Solver") {
         register<WorldChangeEvent> {
             resetSolver()
             reset()
+            //#if CHEAT
+            tuneRun = false; countdownRun = false
+            //#endif
         }
 
         register<TickEvent.Start> {
@@ -462,6 +465,9 @@ object SimonSays: Feature("Simon Says Solver") {
         super.onDisable()
         resetSolver()
         reset()
+        //#if CHEAT
+        tuneRun = false; countdownRun = false
+        //#endif
     }
 
     private fun resetSolver() {
@@ -589,7 +595,8 @@ object SimonSays: Feature("Simon Says Solver") {
     private fun reset() {
         //#if CHEAT
         cdTicks = - 1; cdFired = false
-        tuneRun = false; countdownRun = false
+        // tuneRun/countdownRun are NOT cleared here: Goldor's line calls reset() right after the start clicks armed them,
+        // which stopped Auto Tune from ever running; they are cleared on world change / disable instead
         //#endif
         serverTickListener.unregister()
         lastKnownPositions.clear()
