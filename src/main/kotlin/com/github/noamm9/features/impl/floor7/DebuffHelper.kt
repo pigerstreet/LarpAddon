@@ -30,10 +30,11 @@ object DebuffHelper: Feature(description = "Automatically pulls and fires bows b
     private val orangeTicks by SliderSetting("Orange Dragon", 8, 0, 20, 1)
     private val blueTicks by SliderSetting("Blue Dragon", 8, 0, 20, 1)
 
-    private var isCharging = false
+    // written from the packet handlers (network thread) and read/cleared by the server tick and input
+    @Volatile private var isCharging = false
     private var holdingRC = false
-    private var lastSequence = - 1
-    private var ticksHeld = 0
+    @Volatile private var lastSequence = - 1
+    @Volatile private var ticksHeld = 0
 
     override fun init() {
         configSettings.filterIsInstance<SliderSetting<Int>>().forEach {
