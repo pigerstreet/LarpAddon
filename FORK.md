@@ -1342,6 +1342,17 @@ Notes for when this conflicts: keep the two extra settings, the Storm-line and `
 handler, and `countdownGo()` with its `cdTicks`/`cdFired`/`pingTicks`/`countdownRun` state, plus the countdown branch in `tuneAfter`. Needs the game: whether GO
 lines up with the accept window and whether the 20 ms failure step converges in a few runs.
 
+## Simon Says: Start Button Highlight
+
+While the device is waiting for its first press (`LocationUtils.F7Phase == 3 && stage <= 0`) `SimonSays.kt` draws an aqua cube over `startButton` (110,121,91) with
+`phase = true`, so it renders through players. The owner asked for this because teammates leap on top of him before Simon Says and cover the button; the box
+disappears the moment the sequence starts (`stage > 0`, i.e. a press was accepted). Settings `Start Button Highlight` (default on) and `Start Button Color` (default
+`Color.CYAN`) sit next to Outline and Phase, outside the CHEAT block, so the LEGIT jar draws it too.
+
+Notes for when this conflicts: keep the two settings, the `renderStartBox` call before the `solution.isEmpty()` early return (the solution is empty while the
+button is waiting, so a call after it would never draw), and `renderStartBox` itself. Needs the game: whether the cube reads as the button rather than as a block
+of its own at the device distance.
+
 ## Simon Says: Queue Clicks (from Engineer Client's reverted "Simon Says changes")
 
 Hypixel counts one press per server tick and drops a second in the same tick. `handleClick` already cancelled a grid press in the same `DungeonListener.currentTime`
