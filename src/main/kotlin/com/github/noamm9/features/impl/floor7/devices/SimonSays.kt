@@ -25,6 +25,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.level.block.ButtonBlock
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
@@ -52,6 +53,8 @@ object SimonSays: Feature("Simon Says Solver") {
 
     //#if CHEAT
     private val triggerBot by ToggleSetting("Triggerbot", false).withDescription("Automatically clicks the correct button when you're aiming at it.").section("Auto")
+    // fork: from engineerClient's reverted "Queue Clicks"
+    private val queueClicks by ToggleSetting("Queue Clicks", true).withDescription("Hypixel counts one press per server tick and drops a second one in the same tick. A second press (grid or start button, yours or Auto Start's) waits and is sent on the next server tick instead.")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
@@ -170,6 +173,8 @@ object SimonSays: Feature("Simon Says Solver") {
                 stormSonLine -> { cdTicks = 60 - 42; cdFired = false }
             }
         }
+
+        register<TickEvent.Server> { mc.execute { sendQueuedClick() } }
 
         register<TickEvent.Server> {
             if (! autoStart.value || ! afterCountdown.value) return@register
@@ -303,11 +308,25 @@ object SimonSays: Feature("Simon Says Solver") {
 
         fun handleClick(event: PlayerInteractEvent, clickedPos: BlockPos) {
             if (LocationUtils.F7Phase != 3) return
-            if (clickedPos == startButton) return resetSolver()
+            //#if CHEAT
+            // fork: Queue Clicks. Hypixel counts one press per server tick; a press that would be a second one waits in clickQueue instead of being dropped
+            val queuing = queueClicks.value && event is PlayerInteractEvent.RIGHT_CLICK
+            val late = queuing && (clickQueue.isNotEmpty() || lastClick == DungeonListener.currentTime)
+            //#else
+            val late = false
+            //#endif
+            if (clickedPos == startButton) {
+                resetSolver()
+                //#if CHEAT
+                if (late) enqueueClick(event)
+                else if (queuing) lastClick = DungeonListener.currentTime
+                //#endif
+                return
+            }
             if (solution.isEmpty()) return
             if (WorldUtils.getBlockAt(clickedPos) != Blocks.STONE_BUTTON) return
-            if (lastClick == DungeonListener.currentTime) return event.cancel()
-            lastClick = DungeonListener.currentTime
+            if (! late && lastClick == DungeonListener.currentTime) return event.cancel()
+            if (! late) lastClick = DungeonListener.currentTime
 
             val expected = solution.firstOrNull() ?: return
 
@@ -319,6 +338,9 @@ object SimonSays: Feature("Simon Says Solver") {
                 }
             }
             else solution.remove(expected)
+            //#if CHEAT
+            if (late) enqueueClick(event)
+            //#endif
         }
 
         register<PlayerInteractEvent.RIGHT_CLICK.BLOCK> { handleClick(event, event.pos) }
@@ -427,6 +449,9 @@ object SimonSays: Feature("Simon Says Solver") {
         sequenceLength = 0
         stage = 0
         lastClick = 0
+        //#if CHEAT
+        clickQueue.clear()
+        //#endif
     }
 
     //#if CHEAT
@@ -436,6 +461,25 @@ object SimonSays: Feature("Simon Says Solver") {
         val p = mc.player ?: return null
         val hit = p.pick(p.blockInteractionRange(), 1f, false) as? BlockHitResult ?: return null
         return hit.takeIf { it.type == HitResult.Type.BLOCK && it.blockPos == startButton }
+    }
+
+    // fork: Queue Clicks. Main thread only (the click event, and the server tick hops here with mc.execute)
+    private val clickQueue = java.util.ArrayDeque<BlockHitResult>()
+
+    /** The click is held (and cancelled) until a server tick of its own; if the crosshair is not on a block it goes through as before. */
+    private fun enqueueClick(event: PlayerInteractEvent) {
+        val hit = mc.hitResult as? BlockHitResult ?: return
+        clickQueue.addLast(hit)
+        event.cancel()
+    }
+
+    /** One held press per server tick, sent the way a click is (the use packet, then the swing). */
+    private fun sendQueuedClick() {
+        val hit = clickQueue.pollFirst() ?: return
+        val p = mc.player ?: return
+        lastClick = DungeonListener.currentTime
+        val result = mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit)
+        if (result is InteractionResult.Success && result.swingSource() == InteractionResult.SwingSource.PREDICTED) p.swing(InteractionHand.MAIN_HAND)
     }
 
     private val stormDeadLine = "[BOSS] Storm: I should have known that I stood no chance."

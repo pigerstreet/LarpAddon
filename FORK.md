@@ -1328,3 +1328,15 @@ not used on this path (`tuneRun` is false, so no tuning). Goldor's line only run
 
 Notes for when this conflicts: keep the two extra settings, the Storm-line and `TickEvent.Server` handlers, the `handled` early return in the Goldor-line
 handler, and `countdownGo()` with its `cdTicks`/`cdFired`/`pingTicks` state. Needs the game: whether GO lines up with the accept window; tune with Countdown Offset.
+
+## Simon Says: Queue Clicks (from Engineer Client's reverted "Simon Says changes")
+
+Hypixel counts one press per server tick and drops a second in the same tick. `handleClick` already cancelled a grid press in the same `DungeonListener.currentTime`
+tick as the last one, which lost it. With `Queue Clicks` (CHEAT jar only, default on) a right-click press that would be the second one in a tick, on a grid button or the start
+button (so Auto Start's clicks too), is cancelled and held in `clickQueue`; a `TickEvent.Server` hop (`mc.execute { sendQueuedClick() }`) sends one held press per tick through
+`useItemOn` and the swing. The solver advances when the press is accepted into the queue, not when it is sent, as it always did on a click. A grid press that comes in
+while the queue is not empty also waits (keeps the order), and is checked against `solution` as before (Block Wrong Clicks still applies). `resetSolver()` clears the queue.
+Not queued: left clicks, and the Auto Start click that goes through `useItemOn` when a player is in the crosshair.
+
+Notes for when this conflicts: keep `queuing` / `late` and the two `//#if CHEAT` blocks in `handleClick`, `clickQueue`, `enqueueClick`, `sendQueuedClick` and the
+`TickEvent.Server` hop. Needs the game: whether replaying through `useItemOn` lands one per server tick under real lag.
