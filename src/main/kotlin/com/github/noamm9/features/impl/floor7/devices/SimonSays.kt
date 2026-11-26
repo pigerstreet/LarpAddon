@@ -545,6 +545,9 @@ object SimonSays: Feature("Simon Says Solver") {
     @Volatile private var countdownRun = false
     private var clicksFired = 0
     private var skipStreak = 0
+    // fork: Auto Tune's search bounds on the Goldor path this session (latest failed / earliest skipped learned offset)
+    private var tuneLo: Int? = null
+    private var tuneHi: Int? = null
 
     /** fork: the ping the first click is timed for: a built-in 330 ms with Auto Tune (about 1082 ms at the server, about 10 ms above the accept edge measured at 175 ping), else Tuned Ping. */
     private fun basePing(): Long = if (autoTune.value) 330L else tunedPing.value.toLong()
@@ -560,7 +563,22 @@ object SimonSays: Feature("Simon Says Solver") {
         tuneRun = false
         val cd = countdownRun
         val before = if (cd) countdownLearned.value else learned.value
-        if (! skipped) {
+        if (! cd) {
+            // fork (owner 2026-11-26: "the lowest time that still works"): halve the gap between the latest time that failed and the
+            // earliest that skipped. A skip tries halfway lower; a fail goes back to the earliest proven skip. Settles within 6 ms of the edge.
+            val lo = tuneLo ?: (before - 120).coerceAtLeast(- 60)
+            val hi = tuneHi ?: before
+            if (skipped) {
+                tuneHi = before; tuneLo = lo
+                learned.value = if (before - lo > 6) (lo + before) / 2 else before
+            }
+            else {
+                tuneLo = before
+                if (hi > before) learned.value = hi
+                else { tuneHi = null; learned.value = (before + 10).coerceAtMost(200) }
+            }
+        }
+        else if (! skipped) {
             skipStreak = 0
             edgeFound.value = true
             if (cd) countdownLearned.value = (before + 20).coerceAtMost(300)
