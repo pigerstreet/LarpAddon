@@ -186,6 +186,11 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
                 return@register
             }
 
+            getKeybindIndex(event.button, mouse = true)?.let {
+                event.isCanceled = true
+                return@register triggerLeap(it)
+            }
+
             if (event.button != InputConstants.MOUSE_BUTTON_LEFT && leftClickOnly.value) {
                 event.isCanceled = true
                 return@register
@@ -204,9 +209,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
                 player.closeContainer()
             }
 
-            if (! leapKeybinds.value) return@register
-            val index = keyToIndex(event.key) ?: return@register
-
+            val index = getKeybindIndex(event.key, mouse = false) ?: return@register
             LeapDebug.log { "container key ${event.key} on ${event.screen.javaClass.simpleName} slot=$index" }
             event.isCanceled = true
             triggerLeap(index)
@@ -252,6 +255,20 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             if (event.packet is ServerboundContainerClosePacket) clicked = false
             if (event.packet is ServerboundContainerClosePacket) LeapDebug.log { "SEND container-close by ${LeapDebug.who()}" }
         }
+    }
+
+    private fun getKeybindIndex(code: Int, mouse: Boolean): Int? {
+        if (! leapKeybinds.value) return null
+        return when (keybindMode.value) {
+            0 -> keybindKeys.indexOfFirst { it.matches(code, mouse) }.let { slot ->
+                if (renderer == WheelLeapRenderer) WheelLeapRenderer.getKeybindIndex(slot) else slot
+            }
+            1 -> classesKeys.find { it.matches(code, mouse) }?.let { key ->
+                players.indexOfFirst { it?.player?.clazz == DungeonClass.fromName(key.name) }
+            }
+
+            else -> - 1
+        }?.takeIf { it in players.indices }
     }
 
     fun updateLeapMenu() {
