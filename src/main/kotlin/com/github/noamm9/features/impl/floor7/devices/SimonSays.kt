@@ -62,11 +62,11 @@ object SimonSays: Feature("Simon Says Solver") {
     private val queueClicks by ToggleSetting("Queue Clicks", true).withDescription("Hypixel counts one press per server tick and drops a second one in the same tick. A second press (grid or start button, yours or Auto Start's) waits and is sent on the next server tick instead.")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
-    private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag).").showIf { autoStart.value }
+    private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag). Not used while Auto Tune is on: it learns the whole delay.").showIf { autoStart.value && ! autoTune.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
     private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
-    private val learned by SliderSetting("Learned Offset", 0, -60, 200, 1).withDescription("ms Auto Tune has added to the click wait on the Goldor fallback path, on top of a built-in base of 330 ms (the ping the first click is timed for). Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
+    private val learned by SliderSetting("Learned Offset", 0, -750, 1000, 1).withDescription("ms Auto Tune has added to the click wait after Goldor's line, on top of a built-in 15 ticks and 330 ms (the ping the first click is timed for). Start Delay is not used while Auto Tune is on. Set it to 0 to start learning again.").showIf { autoStart.value && autoTune.value }
     private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { autoStart.value && autoTune.value }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value }
     // fork: engineerClient's P3 Start Countdown, as the trigger
@@ -220,7 +220,8 @@ object SimonSays: Feature("Simon Says Solver") {
             clicksFired = 0
             if (aimed) repeat(startClicks.value) {
                 val n = it + 1
-                val wait = startDelay.value + it * startClickDelay.value
+                // fork: with Auto Tune the whole delay is learned (a fixed 15-tick base + Learned Offset); Start Delay is only the manual setting
+                val wait = (if (autoTune.value && ! serverTickClicks.value) 15 else startDelay.value) + it * startClickDelay.value
                 if (serverTickClicks.value) ThreadUtils.scheduledTaskServer(wait.roundToInt()) { startClick(n) }
                 else if (tunedPing.value == 0 && ! autoTune.value && wait % 1f == 0f) ThreadUtils.scheduledTask(wait.toInt()) { startClick(n) }
                 else {
@@ -566,7 +567,8 @@ object SimonSays: Feature("Simon Says Solver") {
         if (! cd) {
             // fork (owner 2026-11-26: "the lowest time that still works"): halve the gap between the latest time that failed and the
             // earliest that skipped. A skip tries halfway lower; a fail goes back to the earliest proven skip. Settles within 6 ms of the edge.
-            val lo = tuneLo ?: (before - 120).coerceAtLeast(- 60)
+            // the search floor starts 350 ms below: about where every auto start failed in the owner's log (first click ~740 ms after the line)
+            val lo = tuneLo ?: (before - 350).coerceAtLeast(- 750)
             val hi = tuneHi ?: before
             if (skipped) {
                 tuneHi = before; tuneLo = lo
@@ -575,19 +577,19 @@ object SimonSays: Feature("Simon Says Solver") {
             else {
                 tuneLo = before
                 if (hi > before) learned.value = hi
-                else { tuneHi = null; learned.value = (before + 10).coerceAtMost(200) }
+                else { tuneHi = null; learned.value = (before + 10).coerceAtMost(1000) }
             }
         }
         else if (! skipped) {
             skipStreak = 0
             edgeFound.value = true
             if (cd) countdownLearned.value = (before + 20).coerceAtMost(300)
-            else learned.value = (before + 10).coerceAtMost(200)
+            else learned.value = (before + 10).coerceAtMost(1000)
         }
         else if (++ skipStreak >= (if (edgeFound.value) 4 else 2)) {
             skipStreak = 0
             if (cd) countdownLearned.value = (before - 2).coerceAtLeast(0)
-            else learned.value = (before - (if (edgeFound.value) 2 else 5)).coerceAtLeast(-60)
+            else learned.value = (before - (if (edgeFound.value) 2 else 5)).coerceAtLeast(-750)
         }
         val after = if (cd) countdownLearned.value else learned.value
         if (after == before) return
