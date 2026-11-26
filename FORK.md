@@ -1388,6 +1388,13 @@ client thread, they can go back to plain fields.
 
 ## PvpBlink: the blink state the network thread writes is volatile
 
+`PvpBlink` queues packets and starts/stops the desync from `PacketEvent.Sent` (network thread) while `RenderWorldEvent`
+draws the spoofed position from those same fields on the render thread, and `TickEvent.Start` calls `stopBlink()` from the
+client thread. `isBlinking`, `isFlushing`, `blinkStartTime` and the five `ServerPlayer` coordinates are now `@Volatile`;
+only visibility changed, the desync itself is untouched.
+
+Notes for when this conflicts: keep the annotations on those eight fields.
+
 ## Water Board: one owned solve loop, and an immutable published solution
 
 `WaterBoardSolver` polls every 500 ms on `Dispatchers.Default` until it recognises the pattern, and the render thread reads

@@ -25,17 +25,22 @@ object PvpBlink: Feature("Desyncs your connection to eat knockback or spoof posi
     private val blinkDuration by SliderSetting("Blink Duration", 300.0, 50.0, 1000.0, 50.0).withDescription("How long to desync (ms).")
     private val key by KeybindSetting("Blink Key", InputConstants.KEY_P).hideIf { mode.value == 1 }
 
-    private var isBlinking = false
-    private var isFlushing = false
-    private var blinkStartTime = 0L
+    /// fork: `PacketEvent.Sent` runs on the network thread and writes all of this, while `RenderWorldEvent`
+    /// reads it on the render thread (the box is drawn from these coordinates) and the start-of-tick handler
+    /// calls `stopBlink()` on the client thread. The flags, the start time and the spoofed position are
+    /// volatile so neither thread can miss the other's write; a `double` pair read while the network thread
+    /// updates it is what a box in the ground would look like.
+    @Volatile private var isBlinking = false
+    @Volatile private var isFlushing = false
+    @Volatile private var blinkStartTime = 0L
     private val sentQueue = ConcurrentLinkedQueue<Packet<*>>()
 
     private object ServerPlayer {
-        var x = 0.0
-        var y = 0.0
-        var z = 0.0
-        var yaw = 0f
-        var pitch = 0f
+        @Volatile var x = 0.0
+        @Volatile var y = 0.0
+        @Volatile var z = 0.0
+        @Volatile var yaw = 0f
+        @Volatile var pitch = 0f
     }
 
     override fun init() {
