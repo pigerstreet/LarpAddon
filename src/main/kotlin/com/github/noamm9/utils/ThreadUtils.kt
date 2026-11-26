@@ -7,6 +7,7 @@ import com.github.noamm9.event.impl.ShutdownEvent
 import com.github.noamm9.event.impl.TickEvent
 import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.init.types.ISelfInit
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.*
@@ -39,6 +40,13 @@ object ThreadUtils: ISelfInit {
     }
 
     fun loop(delayProvider: () -> Number, stopCondition: () -> Boolean = { false }, block: suspend () -> Unit) {
+        loopJob(delayProvider, stopCondition, block)
+    }
+
+    /// fork: `loop` hands nobody the Job, so a caller that starts one per room has no way to stop it -
+    /// `WaterBoardSolver` cancelled nothing on reset and a re-entry started a second loop. Same body,
+    /// the Job returned so the owner can cancel it.
+    fun loopJob(delayProvider: () -> Number, stopCondition: () -> Boolean = { false }, block: suspend () -> Unit): Job =
         scope.launch {
             while (true) {
                 safeRun(block)
@@ -46,10 +54,12 @@ object ThreadUtils: ISelfInit {
                 delay(delayProvider().toLong())
             }
         }
-    }
 
     fun loop(delayMillis: Number, stopCondition: () -> Boolean = { false }, block: suspend () -> Unit) =
         loop({ delayMillis }, stopCondition, block)
+
+    fun loopJob(delayMillis: Number, stopCondition: () -> Boolean = { false }, block: suspend () -> Unit) =
+        loopJob({ delayMillis }, stopCondition, block)
 
 
     private fun safeRun(action: Runnable) {

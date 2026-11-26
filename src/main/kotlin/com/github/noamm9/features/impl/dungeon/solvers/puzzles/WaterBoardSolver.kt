@@ -18,6 +18,7 @@ import com.github.noamm9.utils.render.world.Render3D.renderLine
 import com.github.noamm9.utils.render.world.Render3D.renderString
 import com.github.noamm9.utils.render.world.Render3D.renderTracer
 import com.github.noamm9.utils.render.world.RenderContext
+import kotlinx.coroutines.Job
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.level.block.Block
@@ -32,12 +33,20 @@ object WaterBoardSolver: PuzzleSolver {
         DataDownloader.loadJson<Map<String, Map<String, Map<String, List<Double>>>>>("waterSolutions.json")
     }
 
-    private var solution = HashMap<LEVER, List<Double>>()
-    private var patternId = - 1
-    private var waterLeverTick: Long = - 1
+    /// fork: built on Dispatchers.Default and read by the render thread, so it is only ever replaced
+    /// whole - a volatile reference to a map nothing mutates afterwards. Upstream cleared and refilled
+    /// one HashMap in place while `onRenderWorld` walked it.
+    @Volatile private var solution: Map<LEVER, List<Double>> = emptyMap()
+    @Volatile private var patternId = - 1
+    @Volatile private var waterLeverTick: Long = - 1
 
-    private var center: BlockPos? = null
-    private var rotation: Int? = null
+    @Volatile private var center: BlockPos? = null
+    @Volatile private var rotation: Int? = null
+
+    /// fork: the one loop this solver owns, and the token `reset()` bumps so a pass already in flight
+    /// cannot publish a solution for the room that was just left.
+    private var solveJob: Job? = null
+    @Volatile private var solveToken = 0
 
 
     override fun onRoomEnter(event: DungeonEvent.RoomEvent.onEnter) {
@@ -47,12 +56,14 @@ object WaterBoardSolver: PuzzleSolver {
         center = event.room.centerPos
         rotation = 360 - (event.room.rotation ?: return)
 
-        ThreadUtils.loop(500, { patternId != - 1 }) { solve() }
+        if (solveJob?.isActive == true) return
+        val token = ++ solveToken
+        solveJob = ThreadUtils.loopJob(500, { patternId != - 1 }) { solve(token) }
     }
 
     override fun onRenderWorld(ctx: RenderContext) {
         if (patternId == - 1 || solution.isEmpty()) return
-        val solution = solution.toMap()
+        val solution = solution
 
         val clicks = solution
             .flatMap { (lever, times) -> times.drop(lever.clickCount).map { lever to it } }
@@ -120,7 +131,7 @@ object WaterBoardSolver: PuzzleSolver {
         }
     }
 
-    private fun solve() {
+    private fun solve(token: Int) {
         val center = center ?: return
         val rot = rotation ?: return
 
@@ -130,7 +141,7 @@ object WaterBoardSolver: PuzzleSolver {
 
         if (gates.length != 3) return
 
-        patternId = when {
+        val id = when {
             checkBlock(BlockPos(- 1, 77, 12), Blocks.TERRACOTTA) -> 0
             checkBlock(BlockPos(1, 78, 12), Blocks.EMERALD_BLOCK) -> 1
             checkBlock(BlockPos(- 1, 78, 12), Blocks.DIAMOND_BLOCK) -> 2
@@ -138,18 +149,27 @@ object WaterBoardSolver: PuzzleSolver {
             else -> throw Error("§cWater Solver: Unknown Pattern.")
         }
 
-        solution.clear()
-        waterSolutions["$patternId"]?.get(gates)?.forEach { (key, times) ->
+        val solved = HashMap<LEVER, List<Double>>()
+        waterSolutions["$id"]?.get(gates)?.forEach { (key, times) ->
             LEVER.fromKey(key)?.let {
-                solution[it] = times
+                solved[it] = times
             }
         }
+
+        /// fork: the room was left or reset while this pass was reading blocks - do not publish.
+        if (token != solveToken) return
+        solution = solved
+        patternId = id
     }
 
     override fun reset() {
+        solveToken ++
+        solveJob?.cancel()
+        solveJob = null
+
         LEVER.entries.forEach { it.clickCount = 0 }
         patternId = - 1
-        solution.clear()
+        solution = emptyMap()
         waterLeverTick = - 1
         center = null
         rotation = null
@@ -176,7 +196,7 @@ object WaterBoardSolver: PuzzleSolver {
         }
     }
 
-    private enum class LEVER(val offset: BlockPos, var clickCount: Int = 0) {
+    private enum class LEVER(val offset: BlockPos, @Volatile var clickCount: Int = 0) {
         QUARTZ(BlockPos(5, 61, 5)),
         GOLD(BlockPos(5, 61, 0)),
         COAL(BlockPos(5, 61, - 5)),

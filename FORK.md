@@ -1371,3 +1371,25 @@ Notes for when this conflicts: keep `queuing` / `late` and the two `//#if CHEAT`
 1664x896 canvas so neither Crop nor Fit cuts it). `HubMap.reload()` always calls `loadDefault()`: the Image dropdown and Image URL are ignored.
 
 Notes for when this conflicts: keep our `hub-map.png` and the single `loadDefault()` line in `reload()`; take upstream's other changes.
+
+## Water Board: one owned solve loop, and an immutable published solution
+
+`WaterBoardSolver` polls every 500 ms on `Dispatchers.Default` until it recognises the pattern, and the render thread reads
+the answer. Three defects in that handover (perf pass 2026-11-26):
+
+- the solution was one `HashMap` cleared and refilled in place, so `onRenderWorld`'s `solution.toMap()` copy walked a map
+  that was being mutated on another thread. The pass now builds a local map and swaps it into a `@Volatile` reference
+  nothing mutates after publication (the render thread reads the field once, no copy);
+- `patternId` was assigned before the map was refilled, so anything reading it in that window saw a pattern with no
+  solution, and a failed data lookup left it latched with an empty map. The id is now assigned last, after the solution;
+- the loop's `Job` was thrown away, so `reset()` cancelled nothing and a re-entered room started a second loop. It is one
+  field, cancelled in `reset()`, and `onRoomEnter` refuses to start another while it is active. `reset()` also bumps a
+  token, so a pass already reading blocks when the room is left cannot publish its solution into the next room.
+
+`ThreadUtils.loopJob` is that loop with its `Job` returned (upstream's `loop` keeps its signature and just delegates).
+`center`, `rotation`, `waterLeverTick`, `solution`, `patternId` and `LEVER.clickCount` are `@Volatile`: they are written on
+the main thread (and in `solve`) and read on the render thread.
+
+Notes for when this conflicts: keep `loopJob` delegating to the same body as `loop`, and in `WaterBoardSolver` keep the
+order "publish `solution`, then `patternId`" plus the `solveToken` check immediately before it; if upstream rewrites the
+solver, take it whole only if it no longer mutates a shared map across threads.
