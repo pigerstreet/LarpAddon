@@ -1344,14 +1344,16 @@ lines up with the accept window and whether the 20 ms failure step converges in 
 
 ## Simon Says: Start Button Highlight
 
-While the device is waiting for its first press (`LocationUtils.F7Phase == 3 && stage <= 0`) `SimonSays.kt` draws an aqua cube over `startButton` (110,121,91) with
-`phase = true`, so it renders through players. The owner asked for this because teammates leap on top of him before Simon Says and cover the button; the box
+While the device is waiting for its first press (`LocationUtils.F7Phase == 3 && stage <= 0`) `SimonSays.kt` draws the start button's own outline
+over `startButton` (110,121,91) with `phase = true`, so it renders through players. The button's block shape is what is boxed
+(`getBlockState(pos).getShape(level, pos)`), not the whole cell and not an inflated cube, so the highlight is the button on its attached face rather than the
+block it is mounted on; an empty shape (chunk not loaded, block gone) draws nothing. The owner asked for this because teammates leap on top of him before Simon Says and cover the button; the box
 disappears the moment the sequence starts (`stage > 0`, i.e. a press was accepted). Settings `Start Button Highlight` (default on) and `Start Button Color` (default
 `Color.CYAN`) sit next to Outline and Phase, outside the CHEAT block, so the LEGIT jar draws it too.
 
 Notes for when this conflicts: keep the two settings, the `renderStartBox` call before the `solution.isEmpty()` early return (the solution is empty while the
-button is waiting, so a call after it would never draw), and `renderStartBox` itself. Needs the game: whether the cube reads as the button rather than as a block
-of its own at the device distance.
+button is waiting, so a call after it would never draw), and `renderStartBox` itself. Needs the game: whether the button's own outline reads clearly at the
+device distance now that it is no longer padded out to a whole block.
 
 ## Simon Says: Queue Clicks (from Engineer Client's reverted "Simon Says changes")
 

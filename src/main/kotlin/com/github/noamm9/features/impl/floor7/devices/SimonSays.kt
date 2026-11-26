@@ -607,13 +607,16 @@ object SimonSays: Feature("Simon Says Solver") {
         startTick = 0L
     }
 
-    // fork: a cube over the start button, always through walls, so players standing on it cannot
-    // hide it. Inflated past the block on every side so the protruding button is covered too.
+    // fork: a box over the start button itself, always through walls, so players standing on it
+    // cannot hide it. The button's own shape is used rather than the whole cell it sits in, so the
+    // highlight is the button on its attached face and not the block it is mounted on.
     private fun RenderContext.renderStartBox(color: Color) {
-        val centre = startButton.toVec().add(x = 0.5, y = 0.5, z = 0.5)
+        val shape = level.getBlockState(startButton).getShape(level, startButton)
+        if (shape.isEmpty) return
+        val bounds = shape.bounds()
         renderBoxBounds(
-            centre.x - 0.65, centre.y - 0.65, centre.z - 0.65,
-            centre.x + 0.65, centre.y + 0.65, centre.z + 0.65, color,
+            startButton.x + bounds.minX, startButton.y + bounds.minY, startButton.z + bounds.minZ,
+            startButton.x + bounds.maxX, startButton.y + bounds.maxY, startButton.z + bounds.maxZ, color,
             outline = true,
             phase = true
         )
