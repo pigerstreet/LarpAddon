@@ -1280,6 +1280,14 @@ Off by default: `TerminalSolver.instantGui`. Hooks in TerminalListener: `Instant
 Notes for when this conflicts: keep the `else { interactCooldown = 15; InstantGui.show() }` branch in `hit()`, the two
 one-line hooks, and the `instantGui` setting above Slot Gap.
 
+Engineer Client's follow-up (upstream 5d7c8bc0, a7c53168, 57d2307b, taken 2026-11-26): the wait screen is no longer empty. `TerminalSolver.drawBlank()` draws the solver's
+own background and border (Slot Gap, Padding, Background / Border Color, Custom Menu's Scale) in the grid of the terminal chosen by `Blank Screen Size`
+(default Colors, the biggest; Engineer Client's default was Select All). Engineer Client's chest fallback has no counterpart here because the solver's menu is always the custom one.
+Engineer Client also skips the screen for a terminal of a section that is not live: `TerminalESP.isLive(entity)` is false when the stand's section is not the lowest section that still
+has an Inactive Terminal stand (an untracked stand counts as live), and `hit()` only calls `InstantGui.show()` when it is true.
+
+Notes for when this conflicts: keep `drawBlank` and its three settings lines, the `TerminalESP.isLive` check in `hit()` and the `isLive` function.
+
 ## Loadout Keybinds work on Engineer Client's cached Loadouts menu (50 Ping Menus)
 
 Engineer Client's 50 Ping Menus (threshold 0 ms here) shows a cached copy of `/loadouts` under container id 1000050 before the real menu

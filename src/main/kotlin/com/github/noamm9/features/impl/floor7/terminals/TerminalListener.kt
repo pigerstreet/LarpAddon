@@ -3,6 +3,7 @@ package com.github.noamm9.features.impl.floor7.terminals
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.*
+import com.github.noamm9.features.impl.floor7.TerminalESP
 import com.github.noamm9.features.impl.floor7.terminals.impl.*
 import com.github.noamm9.init.types.ISelfInit
 import com.github.noamm9.utils.ChatUtils
@@ -86,7 +87,7 @@ object TerminalListener: ISelfInit {
                 if (interactCooldown > 0 || lastWindowId != - 1) event.isCanceled = true
                 else {
                     interactCooldown = 15
-                    InstantGui.show() /// fork
+                    if (TerminalESP.isLive(entity)) InstantGui.show() /// fork
                 }
             }
 

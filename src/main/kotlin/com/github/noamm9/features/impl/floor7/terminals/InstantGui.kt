@@ -15,7 +15,7 @@ object InstantGui {
     private class WaitScreen: Screen(Component.literal("")) {
         override fun isPauseScreen() = false
         override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {}
-        override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {}
+        override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) = TerminalSolver.drawBlank(graphics)
     }
 
     /** A terminal click was sent (not one the listener cancelled). */

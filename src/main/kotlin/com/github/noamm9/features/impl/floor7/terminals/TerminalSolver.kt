@@ -77,6 +77,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     val centerCursor by ToggleSetting("Center Cursor", true).withDescription("Moves your cursor to the middle of the screen when a terminal opens.")
     /// fork: ported from Engineer Client's Open GUI Instantly; see InstantGui.
     val instantGui by ToggleSetting("Open GUI Instantly", false).withDescription("A blank screen as soon as you click a terminal, so your mouse is free before Hypixel's window arrives; the slots fill in when it does.")
+    /// fork: Engineer Client's Open GUI Instantly "Style": which terminal's grid the blank screen is drawn with
+    private val blankNames = listOf("Red-Green", "Colors", "Start-With", "Rubix", "Numbers", "Melody")
+    private val blankGrids = listOf(5 to 3, 7 to 4, 7 to 3, 3 to 3, 5 to 2, 6 to 3)
+    private val blankSize by DropdownSetting("Blank Screen Size", 1, blankNames).withDescription("Which terminal's size the Open GUI Instantly screen takes.").showIf { instantGui.value }
     private val slotGap by SliderSetting("Slot Gap", 0f, 0f, 8f, 0.5f, "px")
     private val padding by SliderSetting("Padding", 2f, 0f, 12f, 0.5f, "px")
     private val slotStyle by DropdownSetting("Slot Style", 0, listOf("Rect", "Bordered-Rect", "Button", "Osu!"))
@@ -339,6 +343,32 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
 
     fun spanFor(count: Int) = count * 16f + (count - 1) * slotGap.value
+
+    /// fork: Open GUI Instantly's screen before Hypixel's window is in: the solver's own empty background and border, in Blank Screen Size's grid
+    fun drawBlank(ctx: GuiGraphicsExtractor) {
+        val (gridWidth, gridHeight) = blankGrids[blankSize.value.coerceIn(0, blankGrids.lastIndex)]
+        Resolution.push(ctx)
+        var posePushed = false
+        try {
+            val uiScale = 3f * scale.value
+            val pad = padding.value
+            val width = spanFor(gridWidth)
+            val height = spanFor(gridHeight)
+            ctx.pose().pushMatrix()
+            posePushed = true
+            ctx.pose().scale(uiScale, uiScale)
+            ctx.pose().translate(Resolution.width / uiScale / 2f - width / 2f, Resolution.height / uiScale / 2f - height / 2f)
+            if (backgroundColor.value.isVisable()) ctx.drawRect(- pad, - pad, width + pad * 2, height + pad * 2, backgroundColor.value)
+            if (borderColor.value.isVisable()) {
+                if (rainbowBorder.value) ctx.drawRainbowBorder(- pad, - pad, width + pad * 2, height + pad * 2, rainbowBorderSpeed.value, borderColor.value.alpha)
+                else ctx.drawBorder(- pad, - pad, width + pad * 2, height + pad * 2, borderColor.value)
+            }
+        }
+        finally {
+            if (posePushed) ctx.pose().popMatrix()
+            Resolution.pop(ctx)
+        }
+    }
 
     fun drawSlot(ctx: GuiGraphicsExtractor, x: Number, y: Number, color: Color, w: Number = 16, h: Number = 16) {
         when (slotStyle.value) {

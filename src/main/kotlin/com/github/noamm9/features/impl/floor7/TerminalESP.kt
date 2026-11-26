@@ -177,6 +177,13 @@ object TerminalESP: Feature(
     private fun isMine(section: Int, e: ArmorStand): Int =
         runCatching { isMineMethod?.invoke(null, "terminal", section, e.x, e.y, e.z) as? Int }.getOrNull() ?: - 1
 
+    /// fork: Open GUI Instantly: false for a terminal of a section that is not the live one (the lowest section that still has an
+    /// Inactive Terminal stand), because Hypixel opens no window for it. An untracked stand counts as live, as before.
+    fun isLive(entity: ArmorStand): Boolean {
+        val info = terminals[entity] ?: return true
+        return info.section == terminals.values.minOf { it.section }
+    }
+
     private data class HitboxInfo(val section: Int, val number: Int, val block: BlockPos) {
         private val flashAnimation = Animation(FLASH_ANIM_MS)
         private var lastHitTime = 0L
