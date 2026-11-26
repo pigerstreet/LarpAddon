@@ -1404,15 +1404,22 @@ the answer. Three defects in that handover (perf pass 2026-11-26):
   that was being mutated on another thread. The pass now builds a local map and swaps it into a `@Volatile` reference
   nothing mutates after publication (the render thread reads the field once, no copy);
 - `patternId` was assigned before the map was refilled, so anything reading it in that window saw a pattern with no
-  solution, and a failed data lookup left it latched with an empty map. The id is now assigned last, after the solution;
+  solution. The id is now assigned last, after the solution, and a pattern the data has no entry for does not latch at
+  all: the pass stops the loop with `patternId` still -1, so re-entering the room retries instead of leaving an empty
+  board for the rest of the run;
 - the loop's `Job` was thrown away, so `reset()` cancelled nothing and a re-entered room started a second loop. It is one
   field, cancelled in `reset()`, and `onRoomEnter` refuses to start another while it is active. `reset()` also bumps a
-  token, so a pass already reading blocks when the room is left cannot publish its solution into the next room.
+  token, so a pass already reading blocks when the room is left cannot publish its solution into the next room. The token
+  check and the two writes are one `synchronized (publishLock)` critical section, and `reset()` invalidates inside the
+  same lock - without it a reset landing between the check and the publish put the old room's pattern back, and
+  `onRoomEnter` then returned early on `patternId != -1` with a stale board. The publish itself stays a `@Volatile`
+  write, because the render thread reads it without taking the lock.
 
 `ThreadUtils.loopJob` is that loop with its `Job` returned (upstream's `loop` keeps its signature and just delegates).
 `center`, `rotation`, `waterLeverTick`, `solution`, `patternId` and `LEVER.clickCount` are `@Volatile`: they are written on
 the main thread (and in `solve`) and read on the render thread.
 
 Notes for when this conflicts: keep `loopJob` delegating to the same body as `loop`, and in `WaterBoardSolver` keep the
-order "publish `solution`, then `patternId`" plus the `solveToken` check immediately before it; if upstream rewrites the
-solver, take it whole only if it no longer mutates a shared map across threads.
+order "publish `solution`, then `patternId`" plus the `solveToken` check and both writes inside `synchronized (publishLock)`
+- `reset()` must keep invalidating under that same lock; if upstream rewrites the solver, take it whole only if it no
+longer mutates a shared map across threads.

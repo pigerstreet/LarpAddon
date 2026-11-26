@@ -44,9 +44,13 @@ object WaterBoardSolver: PuzzleSolver {
     @Volatile private var rotation: Int? = null
 
     /// fork: the one loop this solver owns, and the token `reset()` bumps so a pass already in flight
-    /// cannot publish a solution for the room that was just left.
+    /// cannot publish a solution for the room that was just left. The token check and the publish are one
+    /// critical section: a `reset()` landing between them would otherwise put the old room's pattern back
+    /// after the clear, and `onRoomEnter` would then return early on `patternId != -1` with a stale board.
+    /// The field stays volatile because the render thread reads it without this lock.
     private var solveJob: Job? = null
     @Volatile private var solveToken = 0
+    private val publishLock = Any()
 
 
     override fun onRoomEnter(event: DungeonEvent.RoomEvent.onEnter) {
@@ -156,23 +160,34 @@ object WaterBoardSolver: PuzzleSolver {
             }
         }
 
-        /// fork: the room was left or reset while this pass was reading blocks - do not publish.
-        if (token != solveToken) return
-        solution = solved
-        patternId = id
+        /// fork: a pattern the data has no entry for must not latch - `patternId` stays -1, so a re-entry
+        /// retries instead of showing an empty board for the rest of the run. The loop stops here.
+        if (solved.isEmpty()) {
+            solveJob?.cancel()
+            return
+        }
+
+        synchronized(publishLock) {
+            /// fork: the room was left or reset while this pass was reading blocks - do not publish.
+            if (token != solveToken) return
+            solution = solved
+            patternId = id
+        }
     }
 
     override fun reset() {
-        solveToken ++
-        solveJob?.cancel()
-        solveJob = null
+        synchronized(publishLock) {
+            solveToken ++
+            solveJob?.cancel()
+            solveJob = null
 
-        LEVER.entries.forEach { it.clickCount = 0 }
-        patternId = - 1
-        solution = emptyMap()
-        waterLeverTick = - 1
-        center = null
-        rotation = null
+            LEVER.entries.forEach { it.clickCount = 0 }
+            patternId = - 1
+            solution = emptyMap()
+            waterLeverTick = - 1
+            center = null
+            rotation = null
+        }
     }
 
     private fun checkBlock(rel: BlockPos, expected: Block): Boolean {
