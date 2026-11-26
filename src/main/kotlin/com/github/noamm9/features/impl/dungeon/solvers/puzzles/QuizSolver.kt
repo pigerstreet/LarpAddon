@@ -47,9 +47,10 @@ object QuizSolver: PuzzleSolver {
         if (event.room.name != "Quiz") return
         if (inQuiz) return
 
-        inQuiz = true
+        // bail before latching inQuiz: a room with no rotation data must not swallow the placement
+        val rotation = event.room.rotation?.let { 360 - it } ?: return
         val center = event.room.centerPos
-        val rotation = 360 - event.room.rotation !!
+        inQuiz = true
 
         triviaOptions[0].blockPos = ScanUtils.getRealCoord(BlockPos(5, 70, - 9), center, rotation)
         triviaOptions[1].blockPos = ScanUtils.getRealCoord(BlockPos(0, 70, - 6), center, rotation)
@@ -137,8 +138,6 @@ object QuizSolver: PuzzleSolver {
             ctx.renderBlock(answer.blockPos, PuzzleSolvers.answerColor.value, phase = true)
         }
     }
-
-    override fun onRoomExit() {}
 
     override fun reset() {
         inQuiz = false
