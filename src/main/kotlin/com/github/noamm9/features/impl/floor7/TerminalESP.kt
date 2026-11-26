@@ -180,6 +180,8 @@ object TerminalESP: Feature(
     /// fork: Open GUI Instantly: false for a terminal of a section that is not the live one (the lowest section that still has an
     /// Inactive Terminal stand), because Hypixel opens no window for it. An untracked stand counts as live, as before.
     fun isLive(entity: ArmorStand): Boolean {
+        // a stand that left tracking range is a new object when it comes back; the old one would pin its section as "live" until the world changes
+        terminals.keys.removeAll { it.isRemoved }
         val info = terminals[entity] ?: return true
         return info.section == terminals.values.minOf { it.section }
     }
