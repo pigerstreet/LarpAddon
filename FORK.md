@@ -1372,6 +1372,22 @@ Notes for when this conflicts: keep `queuing` / `late` and the two `//#if CHEAT`
 
 Notes for when this conflicts: keep our `hub-map.png` and the single `loadDefault()` line in `reload()`; take upstream's other changes.
 
+## The location gates the network thread writes are volatile
+
+`LocationUtils`'s `PacketEvent.Sent` handler runs on the network thread and writes `inBoss`, `F7Phase`, `P3Section` and
+`dungeonFloorNumber` every movement packet; `PacketEvent.Received` writes `onHypixel`. The render and tick threads read
+all five continuously (the map, the F7 devices, the lore/ESP gates). They were plain fields, so a reader could keep a
+stale value for an unbounded time. `DungeonListener.currentTime` (written by the server tick, read by that network
+handler) and `bossEntryTime` (written by it, read by the HUD) had the same shape.
+
+Only the field annotations changed: no value, no gate, no ordering, no timing. The handler was deliberately *not*
+moved onto `mc.execute` - that would delay every gate by a tick, which is a visible behaviour change.
+
+Notes for when this conflicts: keep the `@Volatile` on those seven fields; if upstream moves the `Sent` handler onto the
+client thread, they can go back to plain fields.
+
+## PvpBlink: the blink state the network thread writes is volatile
+
 ## Water Board: one owned solve loop, and an immutable published solution
 
 `WaterBoardSolver` polls every 500 ms on `Dispatchers.Default` until it recognises the pattern, and the render thread reads

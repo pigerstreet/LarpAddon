@@ -59,12 +59,14 @@ object DungeonListener: ISelfInit {
     var bloodOpenTime: DualTime? = null
     var watcherClearTime: DualTime? = null
     var watcherFinishSpawnTime: Long? = null
-    var bossEntryTime: DualTime? = null
+    /// fork: `LocationUtils`'s `PacketEvent.Sent` handler stamps `bossEntryTime` from the network thread while the
+    /// server tick writes `currentTime`, and both are read on the render thread.
+    @Volatile var bossEntryTime: DualTime? = null
     var dungeonEndTime: Long? = null
 
     var lastDoorOpener: DungeonPlayer? = null
 
-    var currentTime = 0L
+    @Volatile var currentTime = 0L
 
     override fun init() {
         register<MainThreadPacketReceivedEvent.Post>(EventPriority.HIGH) {

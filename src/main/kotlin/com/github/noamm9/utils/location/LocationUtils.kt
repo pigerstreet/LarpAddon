@@ -19,7 +19,11 @@ import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket
 import kotlin.jvm.optionals.getOrNull
 
 object LocationUtils: ISelfInit, Shortcuts {
-    @JvmField var onHypixel = false
+    /// fork: `PacketEvent.Received`/`Sent` are posted from the network thread, so `onHypixel` is written there
+    /// while the render and tick threads read it; `dungeonFloorNumber`, `inBoss`, `P3Section` and `F7Phase` are
+    /// the same shape (`Sent` writes them at 20 Hz off the client thread). Volatile is the whole fix - the
+    /// values, and therefore every gate that reads them, are unchanged; only a stale read is no longer possible.
+    @JvmField @Volatile var onHypixel = false
 
     @JvmField var inSkyblock = false
     @JvmField var world: WorldType? = null
@@ -28,12 +32,12 @@ object LocationUtils: ISelfInit, Shortcuts {
 
     inline val inDungeon get() = world == WorldType.Catacombs
     @JvmField var dungeonFloor: String? = null
-    @JvmField var dungeonFloorNumber: Int? = null
+    @JvmField @Volatile var dungeonFloorNumber: Int? = null
     @JvmStatic val isMasterMode get() = dungeonFloor?.startsWith("M") == true
 
-    @JvmField var inBoss = false
-    @JvmField var P3Section: Int? = null
-    @JvmField var F7Phase: Int? = null
+    @JvmField @Volatile var inBoss = false
+    @JvmField @Volatile var P3Section: Int? = null
+    @JvmField @Volatile var F7Phase: Int? = null
 
     override fun init() {
         EventBus.register<PacketEvent.Received>(EventPriority.HIGHEST) {
