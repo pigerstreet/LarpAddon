@@ -495,6 +495,8 @@ object SimonSays: Feature("Simon Says Solver") {
         lineAt = System.nanoTime()
         mc.execute {
             val aimed = PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null
+            // fork: not aimed at GO - Goldor's line then runs the old path (with its own aim check) instead of being swallowed
+            if (! aimed) cdFired = false
             dbg("countdown GO: aimed=$aimed clicks=${startClicks.value} clickDelay=${startClickDelay.value} offset=${countdownOffset.value} avgPing=${ServerUtils.averagePing} tps=${ServerUtils.tps}")
             tuneRun = false
             clicksFired = 0
