@@ -479,7 +479,7 @@ object SimonSays: Feature("Simon Says Solver") {
         val p = mc.player ?: return
         lastClick = DungeonListener.currentTime
         val result = mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit)
-        if (result is InteractionResult.Success && result.swingSource() == InteractionResult.SwingSource.PREDICTED) p.swing(InteractionHand.MAIN_HAND)
+        if (result is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
     }
 
     private val stormDeadLine = "[BOSS] Storm: I should have known that I stood no chance."
