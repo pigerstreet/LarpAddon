@@ -3,11 +3,13 @@ package com.github.noamm9.ui.clickgui.components.settings.impl
 import com.mojang.blaze3d.platform.InputConstants
 
 import com.github.noamm9.config.types.ToggleSetting
+import com.github.noamm9.ui.clickgui.components.settings.StatusLabels
 import com.github.noamm9.ui.clickgui.components.settings.Style
 import com.github.noamm9.ui.clickgui.components.settings.Widget
 import com.github.noamm9.ui.utils.Animation
 import com.github.noamm9.utils.ColorUtils.lerp
 import com.github.noamm9.utils.render.Render2D.drawRect
+import com.github.noamm9.utils.render.RenderHelper.width
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import java.awt.Color
 
@@ -23,6 +25,10 @@ class ToggleWidget(config: ToggleSetting): Widget<Boolean>(config) {
         Style.drawBackground(ctx, x, y, width, height)
         Style.drawHoverBar(ctx, x, y, height, hoverAnim.value)
         Style.drawNudgedText(ctx, name, x + 8f, y + 6f, hoverAnim.value)
+        // fork: a setting can carry live state next to its name (Auto Tune's learning progress).
+        StatusLabels.of(config)?.let { label ->
+            Style.drawNudgedText(ctx, label.text, x + 8f + name.width() + 6f, y + 6f, hoverAnim.value, label.colour)
+        }
 
         val sw = 18f
         val sh = 6f

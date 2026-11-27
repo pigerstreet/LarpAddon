@@ -7,6 +7,8 @@ import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
 import com.github.noamm9.init.RemoteFeatures
 import com.github.noamm9.ui.clickgui.components.*
+import com.github.noamm9.ui.clickgui.components.settings.StatusLabel
+import com.github.noamm9.ui.clickgui.components.settings.StatusLabels
 import com.github.noamm9.utils.*
 import com.github.noamm9.utils.MathUtils.add
 import com.github.noamm9.utils.MathUtils.toVec
@@ -65,7 +67,7 @@ object SimonSays: Feature("Simon Says Solver") {
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag). Not used while Auto Tune is on: it learns the whole delay.").showIf { autoStart.value && ! autoTune.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
-    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only. Switching it off and on again starts the learning from zero.").showIf { autoStart.value }
+    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the click timing from the results: a failed skip moves the clicks 10 ms later, and a skip halves the gap between the latest time that failed and the earliest that worked, down to 6 ms. Only runs where every start click fired count. Always times from Goldor's line, so Start After Countdown is not used. Switching it off and on again starts the learning from zero.").showIf { autoStart.value }
     private val learned by SliderSetting("Learned Offset", 0, -750, 1000, 1).withDescription("ms Auto Tune has added to the click wait after Goldor's line, on top of a built-in 15 ticks and 330 ms (the ping the first click is timed for). Start Delay is not used while Auto Tune is on. Switching Auto Tune off and on again resets it to 0.").showIf { false } // fork: Auto Tune's own state, not a knob
     private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { false }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value && ! autoTune.value }
@@ -129,6 +131,11 @@ object SimonSays: Feature("Simon Says Solver") {
     private var ssAlertText = "§c§l§nSS BROKE!"
 
     override fun init() {
+        // fork (owner 2026-11-28): the Auto Tune row says whether it has settled or how many good runs are left.
+        //#if CHEAT
+        StatusLabels[autoTune] = ::autoTuneStatus
+        //#endif
+
         hudElement(
             name = "SS Broke Alert",
             enabled = { alertsEnabled.value && showTitle.value },
@@ -568,6 +575,25 @@ object SimonSays: Feature("Simon Says Solver") {
     // fork: Auto Tune's search bounds on the Goldor path this session (latest failed / earliest skipped learned offset)
     private var tuneLo: Int? = null
     private var tuneHi: Int? = null
+
+    /**
+     * fork (owner 2026-11-28): what the Auto Tune row shows next to its name. "tuned" once the search window is down
+     * to its 6 ms floor, otherwise how many skips that land are still needed: every one halves [tuneLo, tuneHi], which
+     * starts 350 ms wide.
+     */
+    private fun autoTuneStatus(): StatusLabel? {
+        if (! autoTune.value) return null
+        val lo = tuneLo ?: (learned.value - 350).coerceAtLeast(- 750)
+        val hi = tuneHi ?: learned.value
+        var window = (hi - lo).coerceAtLeast(0)
+        var runs = 0
+        while (window > 6) {
+            window /= 2
+            runs ++
+        }
+        return if (runs == 0) StatusLabel("tuned · ${learned.value}ms", Color(85, 255, 85))
+        else StatusLabel(if (tuneLo == null && tuneHi == null) "~$runs runs" else "$runs runs", Color(150, 170, 255))
+    }
 
     /** fork: the ping the first click is timed for: a built-in 330 ms with Auto Tune (about 1082 ms at the server, about 10 ms above the accept edge measured at 175 ping), else Tuned Ping. */
     private fun basePing(): Long = if (autoTune.value) 330L else tunedPing.value.toLong()
