@@ -21,6 +21,7 @@ import com.github.noamm9.utils.network.ProfileUtils
 import com.github.noamm9.utils.network.cache.ProfileCache
 import com.github.noamm9.utils.render.Render2D.drawString
 import com.github.noamm9.utils.render.RenderHelper.width
+import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -388,8 +389,9 @@ object PartyFinder: Feature(), ICommandProvider {
             if (name == mc.user.name) return@register
 
             scope.launch {
-                if (finder != null && autoKick.value) autoKickPlayer(name, PartyUtils.isLeader())
                 if (showJoinStats.value) printPlayerStats(name)
+                // fork: auto kick still needs the Party Finder line (only it carries the dungeon class)
+                if (finder != null && autoKick.value) autoKickPlayer(name, PartyUtils.isLeader())
             }
         }
     }
@@ -406,10 +408,21 @@ object PartyFinder: Feature(), ICommandProvider {
                     scope.launch { printPlayerStats(ign) }
                 }
             }
+
+            // no you are not getting entrance floor support
+            argument("floor", IntegerArgumentType.integer(1, 7)) {
+                suggests { (1 .. 7).map(Int::toString) }
+                runs {
+                    val ign = StringArgumentType.getString(it, "name")
+                    val floor = IntegerArgumentType.getInteger(it, "floor")
+                    scope.launch { printPlayerStats(ign, floor) }
+                }
+            }
         }
     }
 
-    suspend fun printPlayerStats(name: String) {
+    // fork: public (the party-join message calls it), with upstream's optional floor
+    suspend fun printPlayerStats(name: String, selectedFloor: Int? = null) {
         val cleanName = name.removeFormatting()
 
         val data = ProfileUtils.getProfile(cleanName).onFailure {
@@ -448,7 +461,8 @@ object PartyFinder: Feature(), ICommandProvider {
             // fork: a backup API sends the S+ times and no completion counts, so the floors are the union of both.
             catacombs.tierCompletions.let { completionObj ->
                 val highestFloor = (completionObj.keys + catacombs.fastestTimeSPlus.keys).mapNotNull(String::toIntOrNull).maxOrNull() ?: return@let null
-                val header = "  &aFloor Completions &7(F$highestFloor): ${catacombs.fastestTimeSPlus["$highestFloor"]?.let(::formatTime) ?: "N/A"}"
+                val shownFloor = selectedFloor ?: highestFloor
+                val header = "  &aFloor Completions &7(F$shownFloor): ${catacombs.fastestTimeSPlus["$shownFloor"]?.let(::formatTime) ?: "N/A"}"
                 val hover = (0 .. highestFloor).joinToString("\n") { floor ->
                     val pb = catacombs.fastestTimeSPlus["$floor"]?.let(::formatTime) ?: "&cNo Comp"
                     val floorName = if (floor == 0) "Entrance" else floor.toString()
@@ -461,7 +475,8 @@ object PartyFinder: Feature(), ICommandProvider {
             },
             masterCatacombs.tierCompletions.let { completionObj ->
                 val highestFloor = (completionObj.keys + masterCatacombs.fastestTimeSPlus.keys).mapNotNull(String::toIntOrNull).maxOrNull() ?: return@let null
-                val header = "  &l&4Master Completions &7(M$highestFloor): ${masterCatacombs.fastestTimeSPlus["$highestFloor"]?.let(::formatTime) ?: "N/A"}"
+                val shownFloor = selectedFloor ?: highestFloor
+                val header = "  &l&4Master Completions &7(M$shownFloor): ${masterCatacombs.fastestTimeSPlus["$shownFloor"]?.let(::formatTime) ?: "N/A"}"
                 val hover = (1 .. highestFloor).joinToString("\n") { floor ->
                     val pb = masterCatacombs.fastestTimeSPlus["$floor"]?.let(::formatTime) ?: "&cNo Comp"
                     "&c&l*&4 Floor $floor: ${completionObj["$floor"]?.let { "&e$it &7(&6S+ &e$pb&7)" } ?: if (masterCatacombs.fastestTimeSPlus["$floor"] != null) "&7(&6S+ &e$pb&7)" else "&cDNF"}"
