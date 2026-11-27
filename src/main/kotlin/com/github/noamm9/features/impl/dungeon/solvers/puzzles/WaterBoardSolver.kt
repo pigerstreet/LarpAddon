@@ -163,7 +163,10 @@ object WaterBoardSolver: PuzzleSolver {
         /// fork: a pattern the data has no entry for must not latch - `patternId` stays -1, so a re-entry
         /// retries instead of showing an empty board for the rest of the run. The loop stops here.
         if (solved.isEmpty()) {
-            solveJob?.cancel()
+            /// fork: cancel only the loop this pass belongs to. On a worker thread the field may already hold a
+            /// newer loop's job (the room was left and re-entered mid-solve); cancelling that one leaves the new
+            /// board blank with nothing logged. Checked under the lock that `reset()` bumps the token in.
+            synchronized(publishLock) { if (token == solveToken) solveJob?.cancel() }
             return
         }
 
