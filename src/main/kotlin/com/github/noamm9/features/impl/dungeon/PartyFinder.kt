@@ -90,6 +90,9 @@ object PartyFinder: Feature(), ICommandProvider {
     }
 
     private val dungeonGroupJoinRegex = Regex("^Party Finder > (\\w{1,16}) joined the dungeon group! \\((\\w+) Level (\\d+)\\)$")
+    /// fork (owner 2026-11-28): a player invited or joining the party has no Party Finder line, so Join Stats never
+    /// printed for them. Same shape as PartyUtils' own join pattern, including the optional rank prefix.
+    private val partyJoinRegex = Regex("^(?:\\[[^]]+] )?(\\w{1,16}) joined the party\\.$")
     private val kickedPlayers = Collections.synchronizedSet(HashSet<String>())
 
     /// fork: the optional non-word prefix lets a name another mod badged (NoFrills' block list) still match, so a blocked
@@ -375,11 +378,17 @@ object PartyFinder: Feature(), ICommandProvider {
 
         register<ChatMessageEvent> {
             if (! autoKick.value && ! showJoinStats.value) return@register
-            val name = dungeonGroupJoinRegex.find(event.unformattedText)?.groupValues?.getOrNull(1) ?: return@register
+            val text = event.unformattedText
+            val finder = dungeonGroupJoinRegex.find(text)
+            // fork (owner 2026-11-28): a plain "X joined the party." also gets its stats. It carries no dungeon class,
+            // so it is only a stats trigger - auto kick still needs the Party Finder line.
+            val name = finder?.groupValues?.getOrNull(1)
+                ?: partyJoinRegex.find(text)?.groupValues?.getOrNull(1)?.takeIf { showJoinStats.value }
+                ?: return@register
             if (name == mc.user.name) return@register
 
             scope.launch {
-                if (autoKick.value) autoKickPlayer(name, PartyUtils.isLeader())
+                if (finder != null && autoKick.value) autoKickPlayer(name, PartyUtils.isLeader())
                 if (showJoinStats.value) printPlayerStats(name)
             }
         }
