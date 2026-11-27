@@ -98,6 +98,26 @@ object LeapMenuApi {
 
     internal fun alpha(): Float = runCatching { boxAlpha.asDouble.toFloat() }.getOrDefault(1f).coerceIn(0f, 1f)
 
+    /**
+     * fork (owner, 2026-11-27): another mod sets one of the leap menu's own settings by its name; engineerClient mirrors the
+     * Leap Menu settings it changes. Boolean, String, Int (colour as RGB, Leap Order as the dropdown's index). False for a
+     * name or value it does not take, so a mod written for a newer menu cannot break this one.
+     */
+    @JvmStatic fun setSetting(name: String, value: Any?): Boolean {
+        val done = when (name) {
+            "Show Last Door Opener" -> (value as? Boolean)?.also { LeapMenu.showLastDoorOpener.value = it } != null
+            "Door Opener Color" -> (value as? Int)?.also { LeapMenu.doorOpenerColor.value = java.awt.Color(it and 0xFFFFFF) } != null
+            "Announce Leap" -> (value as? Boolean)?.also { LeapMenu.announceSpiritLeaps.value = it } != null
+            "Leap Message" -> (value as? String)?.also { LeapMenu.leapMsg.value = it } != null
+            "Left Click Only" -> (value as? Boolean)?.also { LeapMenu.leftClickOnly.value = it } != null
+            "Instant Open" -> (value as? Boolean)?.also { LeapMenu.instantOpen.value = it } != null
+            "Leap Order" -> (value as? Int)?.takeIf { it in 0..4 }?.also { LeapMenu.sorting.value = it } != null
+            else -> false
+        }
+        if (done) runCatching { com.github.noamm9.config.ConfigManager.save() }
+        return done
+    }
+
     private fun scaleHook(): Float = runCatching { boxScale.asDouble.toFloat() }.getOrDefault(1f).coerceIn(0.1f, 1f)
 
     private fun <H, R> guard(list: MutableList<H>, hook: H, call: () -> R): R? = try {

@@ -1431,3 +1431,9 @@ longer mutates a shared map across threads.
 The last door opener's box was a fixed grey (`doorOpenerBg` in `LeapMenuRenderer`). `LeapMenu.doorOpenerColor` is its colour setting (a `ColorSetting`, default the same grey, shown when Show Last Door Opener is on); the hover colour stays white. Owner request, 2026-11-27.
 
 Notes for when this conflicts: keep the setting in `LeapMenu.kt` and the one `LeapMenu.doorOpenerColor.value` in `leapBoxColor`; drop the `doorOpenerBg` field.
+
+## Leap menu API: setSetting
+
+`LeapMenuApi.setSetting(name, value)` sets one of the custom leap menu's own settings by name (Show Last Door Opener, Door Opener Color, Announce Leap, Leap Message, Left Click Only, Instant Open, Leap Order) and saves the config. It takes Boolean, String, or Int (colour as RGB, Leap Order as the dropdown index) and answers false for anything else. engineerClient reads it by reflection (optional, like `hideHudMap`) and calls it when the matching setting in its own Leap Menu changes. `leftClickOnly`, `announceSpiritLeaps` and `leapMsg` in `LeapMenu.kt` went from `private` to `internal` so the API can reach them. Owner request, 2026-11-27.
+
+Notes for when this conflicts: keep the three `internal` modifiers and the `setSetting` function; a renamed setting needs its string in the `when`.

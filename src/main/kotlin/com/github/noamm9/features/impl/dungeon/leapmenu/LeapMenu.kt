@@ -54,7 +54,7 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     val doorOpenerColor by ColorSetting("Door Opener Color", java.awt.Color(135, 135, 135), false).withDescription("Colour of the last door opener's box (white while hovered).").showIf { customLeapMenu.value && showLastDoorOpener.value }
     val tintDeadPlayers by ToggleSetting("Tint Dead Players", true).showIf { customLeapMenu.value }
     val highlightInCore by ToggleSetting("Highlight Players in core", true).withDescription("Hightlights teammates in green if they are inside core in F7/M7 S3").showIf { customLeapMenu.value }
-    private val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
+    internal val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
     /// fork: Instant Open, see InstantLeap.
     /// fork: a timeline of the leap menu in config/leap-debug.log, see LeapDebug
     val debugLog by ToggleSetting("Leap Debug", false).withDescription("Writes what the leap menu does to config/leap-debug.log (right click, screens, keypresses, use-item packets), to find a menu that opens twice.").showIf { customLeapMenu.value }
@@ -81,8 +81,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     private var queuedKey = - 1
     private var queuedAt = 0L
 
-    private val announceSpiritLeaps by ToggleSetting("Announce Leap", true).section("Extras")
-    private val leapMsg by TextInputSetting("Leap Message", "Leaping to {name}").withDescription("replaces {name} with the player name").showIf { announceSpiritLeaps.value }
+    internal val announceSpiritLeaps by ToggleSetting("Announce Leap", true).section("Extras")
+    internal val leapMsg by TextInputSetting("Leap Message", "Leaping to {name}").withDescription("replaces {name} with the player name").showIf { announceSpiritLeaps.value }
     private val hideAfterLeap by ToggleSetting("Hide Players").withDescription("Hides players for a certain amount of time after you leap")
     private val hideTime by SliderSetting("Hide Time", 3.5, 0.5, 5.0, 0.1).showIf { hideAfterLeap.value }
 
