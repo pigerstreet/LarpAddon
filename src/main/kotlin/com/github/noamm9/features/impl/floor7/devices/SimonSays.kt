@@ -537,6 +537,8 @@ object SimonSays: Feature("Simon Says Solver") {
         if (result is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
     }
 
+    // fork (owner 2026-11-28): where the countdown search starts, and where it restarts from after a reset.
+    private val ssSeed = 300
     private val stormDeadLine = "[BOSS] Storm: I should have known that I stood no chance."
     private val stormSonLine = "[BOSS] Storm: At least my son died by your hands."
     // server ticks left on the P3 start countdown, -1 = not armed; written on the netty thread, read on both
@@ -558,6 +560,16 @@ object SimonSays: Feature("Simon Says Solver") {
             tuneRun = aimed && autoTune.value
             clicksFired = 0
             if (aimed) {
+                // fork (owner 2026-11-28): start the search from the offset that is known to work. Before Auto Tune
+                // drove this path, the working configuration fired about 300 ms after the devices began (15 ticks with
+                // a tuned ping of ~296-340 ms on the Goldor path). Starting at 0 made every run a few hundred ms early,
+                // and a failure that only adds 10 ms could never close that - eight runs in a row failed that way.
+                // Seeding once is free when it is right (the next landing halves it down) and the search still widens
+                // from here when it is not.
+                if (autoTune.value && countdownLearned.value == 0 && cdLo == null && cdHi == null) {
+                    countdownLearned.value = ssSeed
+                    dbg("auto tune: seeded the countdown offset at ${ssSeed}ms")
+                }
                 val base = countdownOffset.value + if (autoTune.value) countdownLearned.value else 0
                 repeat(startClicks.value) {
                     val n = it + 1
