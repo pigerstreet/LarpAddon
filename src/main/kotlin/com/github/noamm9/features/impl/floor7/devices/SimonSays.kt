@@ -73,8 +73,8 @@ object SimonSays: Feature("Simon Says Solver") {
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value && ! autoTune.value }
     // fork: engineerClient's P3 Start Countdown, as the trigger
     private val afterCountdown by ToggleSetting("Start After Countdown", true).withDescription("Starts when the P3 start countdown over devices 1-3 reaches GO (60 server ticks after Storm's death line, minus your ping in ticks, the same count engineerClient shows) instead of after Goldor's line. Start Delay and Tuned Ping are not used then; Start Clicks and Start Click Delay still are, and Auto Tune learns Countdown Learned Offset. Falls back to Goldor's line if Storm's line was missed. Auto Tune learns this path's own offset while it is on.").showIf { autoStart.value }
-    private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 300, 5).withDescription("ms added to the first click after the countdown reaches GO (the click is sent a ping early on purpose, so it lands as the devices turn on).").showIf { autoStart.value && afterCountdown.value }
-    private val countdownLearned by SliderSetting("Countdown Learned Offset", 0, 0, 600, 1).withDescription("ms Auto Tune has added to Countdown Offset on the Start After Countdown path. Until a skip has landed it grows 10, 20, 40, 80, 160 ms per failed run; after that a landing skip halves the gap down to 6 ms. Switching Auto Tune off and on again resets it to 0.").showIf { false }
+    private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 2000, 5).withDescription("ms added to the first click after the countdown reaches GO (the click is sent a ping early on purpose, so it lands as the devices turn on). 880 is the delay that is known to skip; with Auto Tune on, the learned offset is added on top of this.").showIf { autoStart.value && afterCountdown.value }
+    private val countdownLearned by SliderSetting("Countdown Learned Offset", 0, 0, 2000, 1).withDescription("ms Auto Tune adds to Countdown Offset on the Start After Countdown path. It starts at 880 ms, the delay that is known to skip, and then grows 10, 20, 40, 80, 160 ms per failed run until a skip lands; after that a landing skip halves the gap down to 6 ms. Switching Auto Tune off and on again puts it back to 880.").showIf { false }
     // fork: the learned offsets and the search bounds have no visible row, so turning Auto Tune off and on is their reset
     private var autoTuneWas = true
     //#endif
@@ -537,8 +537,12 @@ object SimonSays: Feature("Simon Says Solver") {
         if (result is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
     }
 
-    // fork (owner 2026-11-28): where the countdown search starts, and where it restarts from after a reset.
-    private val ssSeed = 300
+    // fork (owner 2026-11-28): where the countdown search starts, and the floor it restarts from after a reset.
+    // Measured, not guessed: Goldor's line and the countdown's GO land on the same moment (2026-11-27 21:31 session -
+    // Storm 21:31:15, Goldor 21:31:18, GO 21:31:17.93), and the run that did skip (17:01, Goldor path) fired its
+    // clicks 876 / 1078 / 1278 ms after the line. That is 15 ticks (750 ms) plus the ~130 ms ping shift, so the
+    // countdown path wants the same ~880 ms after GO. 300 ms was still ~580 ms early.
+    private val ssSeed = 880
     private val stormDeadLine = "[BOSS] Storm: I should have known that I stood no chance."
     private val stormSonLine = "[BOSS] Storm: At least my son died by your hands."
     // server ticks left on the P3 start countdown, -1 = not armed; written on the netty thread, read on both
@@ -565,8 +569,9 @@ object SimonSays: Feature("Simon Says Solver") {
                 // a tuned ping of ~296-340 ms on the Goldor path). Starting at 0 made every run a few hundred ms early,
                 // and a failure that only adds 10 ms could never close that - eight runs in a row failed that way.
                 // Seeding once is free when it is right (the next landing halves it down) and the search still widens
-                // from here when it is not.
-                if (autoTune.value && countdownLearned.value == 0 && cdLo == null && cdHi == null) {
+                // from here when it is not. It is a floor, not only a first-time value: the offset persists in the
+                // config, so an earlier session's half-learned 80 ms would otherwise suppress the seed entirely.
+                if (autoTune.value && cdLo == null && cdHi == null && countdownLearned.value < ssSeed) {
                     countdownLearned.value = ssSeed
                     dbg("auto tune: seeded the countdown offset at ${ssSeed}ms")
                 }
@@ -679,7 +684,7 @@ object SimonSays: Feature("Simon Says Solver") {
                 else {
                     cdHi = null
                     cdStep = if (cdStep == 0) 10 else (cdStep * 2).coerceAtMost(160)
-                    countdownLearned.value = (before + cdStep).coerceAtMost(600)
+                    countdownLearned.value = (before + cdStep).coerceAtMost(2000)
                 }
             }
         }
