@@ -237,7 +237,20 @@ object SimonSays: Feature("Simon Says Solver") {
             // fork: the countdown already started the device (or is disarmed); only a missed Storm line falls through to the old trigger
             val handled = cdFired
             cdTicks = - 1; cdFired = false
-            if (handled) return@register
+            if (handled) {
+                // fork (owner 2026-11-28): the countdown's GO is about a second BEFORE the devices come up - measured
+                // 2026-11-27 21:47, GO at :55.683 and this line at :56.x, and the same run's clicks at GO+884/+1084/
+                // +1282 only registered the last one (the button was not clickable yet). So the countdown does the aim
+                // check and waits for this line, then times the burst from here, which is where the run that skipped
+                // (17:01: clicks 876/1078/1278 ms after the line) was measured.
+                if (cdPending) {
+                    cdPending = false
+                    lineAt = System.nanoTime()
+                    dbg("goldor line after the countdown: firing the burst ${countdownLearned.value}ms from here")
+                    fireCountdownBurst()
+                }
+                return@register
+            }
             lineAt = System.nanoTime()
             dbg("goldor line: clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} tunedPing=${tunedPing.value} serverTicks=${serverTickClicks.value} avgPing=${ServerUtils.averagePing} curPing=${ServerUtils.currentPing} tps=${ServerUtils.tps} aim=${PlayerUtils.getSelectionBlock()}")
             // fork: a player standing in the crosshair no longer hides the button from the aim check
@@ -548,6 +561,8 @@ object SimonSays: Feature("Simon Says Solver") {
     // server ticks left on the P3 start countdown, -1 = not armed; written on the netty thread, read on both
     @Volatile private var cdTicks = - 1
     @Volatile private var cdFired = false
+    // fork: the countdown fired and is waiting for Goldor's line to time the burst (see countdownGo)
+    @Volatile private var cdPending = false
     private val pingTicks = java.util.ArrayDeque<Int>()
 
     /** fork: the countdown hit GO: aim-check and click on the main thread, the first click Countdown Offset + the learned offset ms later, then Start Click Delay ticks apart. */
@@ -575,12 +590,30 @@ object SimonSays: Feature("Simon Says Solver") {
                     countdownLearned.value = ssSeed
                     dbg("auto tune: seeded the countdown offset at ${ssSeed}ms")
                 }
-                val base = countdownOffset.value + if (autoTune.value) countdownLearned.value else 0
-                repeat(startClicks.value) {
-                    val n = it + 1
-                    ThreadUtils.setTimeout((base + it * startClickDelay.value * 50f).toLong()) { mc.execute { startClick(n) } }
+                // fork (owner 2026-11-28): the burst is timed from Goldor's line, not from GO. GO is about a second
+                // before the devices come up, so clicks sent from GO reach a button that is not clickable yet - the
+                // measured 21:47 run fired three of them and only the last one registered. Wait for the line; if it
+                // never arrives, fire from GO anyway rather than silently doing nothing.
+                cdPending = true
+                ThreadUtils.setTimeout(3000) {
+                    mc.execute {
+                        if (cdPending) {
+                            cdPending = false
+                            dbg("goldor line never came: firing the burst from GO")
+                            fireCountdownBurst()
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    /** fork: the countdown path's burst, timed from the moment this is called: Goldor's line, or GO when it never came. */
+    private fun fireCountdownBurst() {
+        val base = countdownOffset.value + if (autoTune.value) countdownLearned.value else 0
+        repeat(startClicks.value) {
+            val n = it + 1
+            ThreadUtils.setTimeout((base + it * startClickDelay.value * 50f).toLong()) { mc.execute { startClick(n) } }
         }
     }
 
