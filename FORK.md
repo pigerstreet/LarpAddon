@@ -1425,3 +1425,9 @@ Notes for when this conflicts: keep `loopJob` delegating to the same body as `lo
 order "publish `solution`, then `patternId`" plus the `solveToken` check and both writes inside `synchronized (publishLock)`
 - `reset()` must keep invalidating under that same lock; if upstream rewrites the solver, take it whole only if it no
 longer mutates a shared map across threads.
+
+## Leap Menu: Door Opener Color
+
+The last door opener's box was a fixed grey (`doorOpenerBg` in `LeapMenuRenderer`). `LeapMenu.doorOpenerColor` is its colour setting (a `ColorSetting`, default the same grey, shown when Show Last Door Opener is on); the hover colour stays white. Owner request, 2026-11-27.
+
+Notes for when this conflicts: keep the setting in `LeapMenu.kt` and the one `LeapMenu.doorOpenerColor.value` in `leapBoxColor`; drop the `doorOpenerBg` field.

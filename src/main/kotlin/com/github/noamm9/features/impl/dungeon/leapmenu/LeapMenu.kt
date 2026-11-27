@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.dungeon.leapmenu
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.config.types.ColorSetting
 import com.github.noamm9.config.types.DropdownSetting
 import com.github.noamm9.config.types.KeybindSetting
 import com.github.noamm9.config.types.ListSetting
@@ -49,6 +50,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     internal val customLeapMenu by ToggleSetting("Leap Menu", false).section("Custom Menu")
     internal val scale by SliderSetting("Menu Scale", 50f, 30, 100, 1).showIf { customLeapMenu.value }.section("Default")
     val showLastDoorOpener by ToggleSetting("Show Last Door Opener", false).showIf { customLeapMenu.value }
+    /// fork (owner, 2026-11-27): the colour was fixed grey; this is its setting (default: the grey it always was)
+    val doorOpenerColor by ColorSetting("Door Opener Color", java.awt.Color(135, 135, 135), false).withDescription("Colour of the last door opener's box (white while hovered).").showIf { customLeapMenu.value && showLastDoorOpener.value }
     val tintDeadPlayers by ToggleSetting("Tint Dead Players", true).showIf { customLeapMenu.value }
     val highlightInCore by ToggleSetting("Highlight Players in core", true).withDescription("Hightlights teammates in green if they are inside core in F7/M7 S3").showIf { customLeapMenu.value }
     private val leftClickOnly by ToggleSetting("Left Click Only").withDescription("Prevents leaping unless clicked with left mouse button")
