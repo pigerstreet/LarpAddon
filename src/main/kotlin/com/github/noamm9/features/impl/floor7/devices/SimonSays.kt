@@ -61,18 +61,20 @@ object SimonSays: Feature("Simon Says Solver") {
     // fork: from engineerClient's reverted "Queue Clicks"
     private val queueClicks by ToggleSetting("Queue Clicks", true).withDescription("Hypixel counts one press per server tick and drops a second one in the same tick. A second press (grid or start button, yours or Auto Start's) waits and is sent on the next server tick instead.")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
-    private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value && ! autoTune.value }
+    private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag). Not used while Auto Tune is on: it learns the whole delay.").showIf { autoStart.value && ! autoTune.value }
-    private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value && ! autoTune.value }
+    private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
-    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only.").showIf { autoStart.value }
-    private val learned by SliderSetting("Learned Offset", 0, -750, 1000, 1).withDescription("ms Auto Tune has added to the click wait after Goldor's line, on top of a built-in 15 ticks and 330 ms (the ping the first click is timed for). Start Delay is not used while Auto Tune is on. Set it to 0 to start learning again.").showIf { false } // fork: Auto Tune's own state, not a knob
+    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the ping compensation from the results: after a failed skip the clicks move later, after four skips in a row they move 2 ms earlier. Only runs where every click fired count. Client ticks only. Switching it off and on again starts the learning from zero.").showIf { autoStart.value }
+    private val learned by SliderSetting("Learned Offset", 0, -750, 1000, 1).withDescription("ms Auto Tune has added to the click wait after Goldor's line, on top of a built-in 15 ticks and 330 ms (the ping the first click is timed for). Start Delay is not used while Auto Tune is on. Switching Auto Tune off and on again resets it to 0.").showIf { false } // fork: Auto Tune's own state, not a knob
     private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { false }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value && ! autoTune.value }
     // fork: engineerClient's P3 Start Countdown, as the trigger
     private val afterCountdown by ToggleSetting("Start After Countdown", true).withDescription("Starts when the P3 start countdown over devices 1-3 reaches GO (60 server ticks after Storm's death line, minus your ping in ticks, the same count engineerClient shows) instead of after Goldor's line. Start Delay and Tuned Ping are not used then; Start Clicks and Start Click Delay still are, and Auto Tune learns Countdown Learned Offset. Falls back to Goldor's line if Storm's line was missed. Not used while Auto Tune is on.").showIf { autoStart.value && ! autoTune.value }
     private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 300, 5).withDescription("ms added to the first click after the countdown reaches GO (the click is sent a ping early on purpose, so it lands as the devices turn on).").showIf { autoStart.value && afterCountdown.value && ! autoTune.value }
-    private val countdownLearned by SliderSetting("Countdown Learned Offset", 0, 0, 300, 1).withDescription("ms Auto Tune has added to Countdown Offset on the Start After Countdown path: a failed skip moves the clicks 20 ms later, a run of skips moves them 2 ms earlier. Set it to 0 to start learning again.").showIf { false }
+    private val countdownLearned by SliderSetting("Countdown Learned Offset", 0, 0, 300, 1).withDescription("ms Auto Tune has added to Countdown Offset on the Start After Countdown path: a failed skip moves the clicks 20 ms later, a run of skips moves them 2 ms earlier. Switching Auto Tune off and on again resets it to 0.").showIf { false }
+    // fork: the learned offsets and the search bounds have no visible row, so turning Auto Tune off and on is their reset
+    private var autoTuneWas = true
     //#endif
 
     private val alertsEnabled by ToggleSetting("Alerts Enabled", true).section("Alerts")
@@ -185,6 +187,17 @@ object SimonSays: Feature("Simon Says Solver") {
 
         register<TickEvent.Server> { mc.execute { sendQueuedClick() } }
 
+        // fork: Learned Offset and the Auto Tune search bounds are hidden rows, so switching Auto Tune off and on
+        // again starts the search from zero (a bad offset otherwise persists across launches with no way back).
+        register<TickEvent.Start> {
+            if (autoTune.value == autoTuneWas) return@register
+            autoTuneWas = autoTune.value
+            if (! autoTune.value) return@register
+            learned.value = 0; countdownLearned.value = 0; edgeFound.value = false
+            tuneLo = null; tuneHi = null; skipStreak = 0
+            dbg("auto tune reset: learned offsets and search bounds cleared")
+        }
+
         register<TickEvent.Server> {
             if (! autoStart.value || ! afterCountdown.value || autoTune.value) return@register // fork: Auto Tune always starts from Goldor's line
             // fork: only append a real reading, so a 0 before the first ping sample cannot drag the countdown late
@@ -207,6 +220,12 @@ object SimonSays: Feature("Simon Says Solver") {
             if (! autoStart.value) return@register
             if (LocationUtils.F7Phase != 3) return@register
             if (! event.unformattedText.matches(startRegex)) return@register
+            // fork: Auto Tune counts in client ticks, so Server Tick Clicks on would silently make it inert (and the
+            // hidden Start Delay would time the clicks instead). Turn it off once, visibly, rather than silently.
+            if (autoTune.value && serverTickClicks.value) {
+                serverTickClicks.value = false
+                ChatUtils.modMessage("&bSimon Says: &eServer Tick Clicks off &7- Auto Tune counts in client ticks.")
+            }
             // fork: the countdown already started the device (or is disarmed); only a missed Storm line falls through to the old trigger
             val handled = cdFired
             cdTicks = - 1; cdFired = false
