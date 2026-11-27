@@ -67,13 +67,13 @@ object SimonSays: Feature("Simon Says Solver") {
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag). Not used while Auto Tune is on: it learns the whole delay.").showIf { autoStart.value && ! autoTune.value }
     private val startClickDelay by SliderSetting("Start Click Delay", 4f, 1f, 25f, 0.1f).withDescription("Delay in ticks between each start click, in steps of 0.1 (a fractional delay is timed in milliseconds; Server Tick Clicks rounds it).").showIf { autoStart.value }
     private val tunedPing by SliderSetting("Tuned Ping", 210, 0, 400, 5).withDescription("The ping (ms) the Start Delay was tuned at; the delay is shifted by how far your average ping (the one /na ping shows) is from it, so the first click lands at the same server time. 0 = off. Client ticks only.").showIf { autoStart.value && ! autoTune.value }
-    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the click timing from the results: a failed skip moves the clicks 10 ms later, and a skip halves the gap between the latest time that failed and the earliest that worked, down to 6 ms. Only runs where every start click fired count. Always times from Goldor's line, so Start After Countdown is not used. Switching it off and on again starts the learning from zero.").showIf { autoStart.value }
+    private val autoTune by ToggleSetting("Auto Tune", true).withDescription("Learns the click timing from the results: a failed skip moves the clicks 10 ms later, and a skip halves the gap between the latest time that failed and the earliest that worked, down to 6 ms. Only runs where every start click fired count. Times from the P3 devices countdown when Start After Countdown is on, otherwise from Goldor's line. Switching it off and on again starts the learning from zero.").showIf { autoStart.value }
     private val learned by SliderSetting("Learned Offset", 0, -750, 1000, 1).withDescription("ms Auto Tune has added to the click wait after Goldor's line, on top of a built-in 15 ticks and 330 ms (the ping the first click is timed for). Start Delay is not used while Auto Tune is on. Switching Auto Tune off and on again resets it to 0.").showIf { false } // fork: Auto Tune's own state, not a knob
     private val edgeFound by ToggleSetting("Auto Tune Edge Found", false).withDescription("Set by Auto Tune after the first failed skip: it then takes small steps instead of big ones. Turn off to search for the edge again.").showIf { false }
     private val serverTickClicks by ToggleSetting("Server Tick Clicks", false).withDescription("Counts the delays in server ticks instead of client ticks. The server counts the clicks, but server ticks can be unreliable, so try both.").showIf { autoStart.value && ! autoTune.value }
     // fork: engineerClient's P3 Start Countdown, as the trigger
-    private val afterCountdown by ToggleSetting("Start After Countdown", true).withDescription("Starts when the P3 start countdown over devices 1-3 reaches GO (60 server ticks after Storm's death line, minus your ping in ticks, the same count engineerClient shows) instead of after Goldor's line. Start Delay and Tuned Ping are not used then; Start Clicks and Start Click Delay still are, and Auto Tune learns Countdown Learned Offset. Falls back to Goldor's line if Storm's line was missed. Not used while Auto Tune is on.").showIf { autoStart.value && ! autoTune.value }
-    private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 300, 5).withDescription("ms added to the first click after the countdown reaches GO (the click is sent a ping early on purpose, so it lands as the devices turn on).").showIf { autoStart.value && afterCountdown.value && ! autoTune.value }
+    private val afterCountdown by ToggleSetting("Start After Countdown", true).withDescription("Starts when the P3 start countdown over devices 1-3 reaches GO (60 server ticks after Storm's death line, minus your ping in ticks, the same count engineerClient shows) instead of after Goldor's line. Start Delay and Tuned Ping are not used then; Start Clicks and Start Click Delay still are, and Auto Tune learns Countdown Learned Offset. Falls back to Goldor's line if Storm's line was missed. Auto Tune learns this path's own offset while it is on.").showIf { autoStart.value }
+    private val countdownOffset by SliderSetting("Countdown Offset", 0, 0, 300, 5).withDescription("ms added to the first click after the countdown reaches GO (the click is sent a ping early on purpose, so it lands as the devices turn on).").showIf { autoStart.value && afterCountdown.value }
     private val countdownLearned by SliderSetting("Countdown Learned Offset", 0, 0, 300, 1).withDescription("ms Auto Tune has added to Countdown Offset on the Start After Countdown path: a failed skip moves the clicks 20 ms later, a run of skips moves them 2 ms earlier. Switching Auto Tune off and on again resets it to 0.").showIf { false }
     // fork: the learned offsets and the search bounds have no visible row, so turning Auto Tune off and on is their reset
     private var autoTuneWas = true
@@ -184,7 +184,7 @@ object SimonSays: Feature("Simon Says Solver") {
         //#if CHEAT
         // fork: P3 start countdown (engineerClient's DevStartCountdown): armed by Storm's death line, ends pingLag server ticks early
         register<ChatMessageEvent> {
-            if (! autoStart.value || ! afterCountdown.value || autoTune.value) return@register // fork: Auto Tune always starts from Goldor's line
+            if (! autoStart.value || ! afterCountdown.value) return@register // fork: Auto Tune runs this path too (owner 2026-11-28); Goldor's line is only the fallback
             if (! LocationUtils.inBoss || LocationUtils.dungeonFloorNumber != 7) return@register
             when (event.unformattedText) {
                 stormDeadLine -> { cdTicks = 60; cdFired = false }
@@ -201,12 +201,12 @@ object SimonSays: Feature("Simon Says Solver") {
             autoTuneWas = autoTune.value
             if (! autoTune.value) return@register
             learned.value = 0; countdownLearned.value = 0; edgeFound.value = false
-            tuneLo = null; tuneHi = null; skipStreak = 0
+            tuneLo = null; tuneHi = null; cdLo = null; cdHi = null; skipStreak = 0
             dbg("auto tune reset: learned offsets and search bounds cleared")
         }
 
         register<TickEvent.Server> {
-            if (! autoStart.value || ! afterCountdown.value || autoTune.value) return@register // fork: Auto Tune always starts from Goldor's line
+            if (! autoStart.value || ! afterCountdown.value) return@register // fork: Auto Tune runs this path too (owner 2026-11-28); Goldor's line is only the fallback
             // fork: only append a real reading, so a 0 before the first ping sample cannot drag the countdown late
             val sample = ServerUtils.averagePing
             if (sample > 0) {
@@ -575,34 +575,39 @@ object SimonSays: Feature("Simon Says Solver") {
     // fork: Auto Tune's search bounds on the Goldor path this session (latest failed / earliest skipped learned offset)
     private var tuneLo: Int? = null
     private var tuneHi: Int? = null
+    // fork: the same bounds for the countdown path, which Auto Tune drives when Start After Countdown is on
+    private var cdLo: Int? = null
+    private var cdHi: Int? = null
 
     /**
      * fork (owner 2026-11-28): what the Auto Tune row shows next to its name. "tuned" once the search window is down
-     * to its 6 ms floor, otherwise how many skips that land are still needed: every one halves [tuneLo, tuneHi], which
-     * starts 350 ms wide.
+     * to its 6 ms floor, otherwise how many skips that land are still needed: every one halves the bounds, which start
+     * 350 ms apart. Reads the countdown pair when Start After Countdown is on, since that is the path Auto Tune drives.
      */
     private fun autoTuneStatus(): StatusLabel? {
         if (! autoTune.value) return null
-        val lo = tuneLo ?: (learned.value - 350).coerceAtLeast(- 750)
-        val hi = tuneHi ?: learned.value
+        val cd = afterCountdown.value
+        val current = if (cd) countdownLearned.value else learned.value
+        val lo = (if (cd) cdLo else tuneLo) ?: (current - 350).coerceAtLeast(if (cd) 0 else - 750)
+        val hi = (if (cd) cdHi else tuneHi) ?: current
         var window = (hi - lo).coerceAtLeast(0)
         var runs = 0
         while (window > 6) {
             window /= 2
             runs ++
         }
-        return if (runs == 0) StatusLabel("tuned · ${learned.value}ms", Color(85, 255, 85))
-        else StatusLabel(if (tuneLo == null && tuneHi == null) "~$runs runs" else "$runs runs", Color(150, 170, 255))
+        return if (runs == 0) StatusLabel("tuned · ${current}ms", Color(85, 255, 85))
+        else StatusLabel(if ((if (cd) cdLo else tuneLo) == null) "~$runs runs" else "$runs runs", Color(150, 170, 255))
     }
 
     /** fork: the ping the first click is timed for: a built-in 330 ms with Auto Tune (about 1082 ms at the server, about 10 ms above the accept edge measured at 175 ping), else Tuned Ping. */
     private fun basePing(): Long = if (autoTune.value) 330L else tunedPing.value.toLong()
 
     /**
-     * fork: Auto Tune. A failed skip moves the clicks 10 ms later. Until the first failure ever (the edge is not found yet)
-     * every two skips in a row move them 5 ms earlier; after it, every four skips move them 2 ms earlier.
-     * On the Start After Countdown path it learns Countdown Learned Offset instead (in 20 ms steps from 0, never below 0):
-     * that offset is the whole delay there, so it has to find its own edge rather than start from the Goldor base.
+     * fork: Auto Tune bisects the gap between the latest time that failed and the earliest that skipped, then settles
+     * within 6 ms of the edge. Both paths use the same search: the Goldor path moves Learned Offset, the Start After
+     * Countdown path (which Auto Tune drives whenever it is on) moves Countdown Learned Offset, whose floor is 0
+     * because that is the countdown's own GO.
      */
     private fun tuneAfter(skipped: Boolean) {
         if (! tuneRun || clicksFired < startClicks.value) return
@@ -625,16 +630,22 @@ object SimonSays: Feature("Simon Says Solver") {
                 else { tuneHi = null; learned.value = (before + 10).coerceAtMost(1000) }
             }
         }
-        else if (! skipped) {
-            skipStreak = 0
-            edgeFound.value = true
-            if (cd) countdownLearned.value = (before + 20).coerceAtMost(300)
-            else learned.value = (before + 10).coerceAtMost(1000)
-        }
-        else if (++ skipStreak >= (if (edgeFound.value) 4 else 2)) {
-            skipStreak = 0
-            if (cd) countdownLearned.value = (before - 2).coerceAtLeast(0)
-            else learned.value = (before - (if (edgeFound.value) 2 else 5)).coerceAtLeast(-750)
+        else {
+            // fork (owner 2026-11-28: start from the engineerClient P3 countdown): the countdown offset bisects the
+            // same way the Goldor offset does, so it settles in about six good runs instead of creeping 2 ms per run.
+            // Its floor is 0, which is the countdown's own GO, so the window is one-sided.
+            val lo = cdLo ?: (before - 350).coerceAtLeast(0)
+            val hi = cdHi ?: before
+            if (skipped) {
+                cdHi = before; cdLo = lo
+                countdownLearned.value = if (before - lo > 6) (lo + before) / 2 else before
+            }
+            else {
+                edgeFound.value = true
+                cdLo = before
+                if (hi > before) countdownLearned.value = hi
+                else { cdHi = null; countdownLearned.value = (before + 10).coerceAtMost(300) }
+            }
         }
         val after = if (cd) countdownLearned.value else learned.value
         if (after == before) return
