@@ -550,7 +550,7 @@ object SimonSays: Feature("Simon Says Solver") {
         val p = mc.player ?: return
         lastClick = DungeonListener.currentTime
         val result = mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit)
-        if (result is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
+        if (result is InteractionResult.Success && result.swingSource() == InteractionResult.SwingSource.PREDICTED) p.swing(InteractionHand.MAIN_HAND)
     }
 
     // fork (owner 2026-11-28): where the countdown search starts, and the floor it restarts from after a reset.
