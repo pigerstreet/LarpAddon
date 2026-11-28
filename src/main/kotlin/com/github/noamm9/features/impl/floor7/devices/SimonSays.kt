@@ -61,7 +61,7 @@ object SimonSays: Feature("Simon Says Solver") {
     //#if CHEAT
     private val triggerBot by ToggleSetting("Triggerbot", false).withDescription("Automatically clicks the correct button when you're aiming at it.").section("Auto")
     // fork: from engineerClient's reverted "Queue Clicks"
-    private val queueClicks by ToggleSetting("Queue Clicks", true).withDescription("Hypixel counts one press per server tick and drops a second one in the same tick. A second press (grid or start button, yours or Auto Start's) waits and is sent on the next server tick instead.")
+    private val queueClicks by ToggleSetting("Queue Clicks", true).withDescription("Hypixel counts one press per server tick and drops a second one in the same tick. A second grid press waits and is sent on the next server tick instead. A start press is sent when it fires (the Auto Start burst is already spaced).")
     private val autoStart by ToggleSetting("Auto Start", false).withDescription("Automatically starts the device when it can be started.")
     private val startClicks by SliderSetting("Start Clicks", 3, 1, 10, 1).withDescription("Amount of clicks to start the device.").showIf { autoStart.value }
     private val startDelay by SliderSetting("Start Delay", 15, 0, 40, 1).withDescription("Ticks to wait after Goldor's line before the first start click (the phase start can lag). Not used while Auto Tune is on: it learns the whole delay.").showIf { autoStart.value && ! autoTune.value }
@@ -381,15 +381,19 @@ object SimonSays: Feature("Simon Says Solver") {
             val late = false
             //#endif
             if (clickedPos == startButton) {
+                //#if CHEAT
+                val queued = clickQueue.size
+                //#endif
                 resetSolver()
                 //#if CHEAT
-                // fork (owner, 2026-11-28): a start press is never held in clickQueue. Auto Start already spaces the
-                // burst by Start Click Delay (4+ ticks), so Hypixel's one-press-a-tick rule is not at risk, and
-                // holding one lost it: resetSolver() clears the queue, so the next press of the burst destroyed the
-                // press queued before it - the device got one chain and no skip (measured 13:43/13:48, "skip check:
-                // 1 lamps -> FAILED", while the identical burst at 13:37 skipped when nothing was queued).
-                if (queuing) lastClick = DungeonListener.currentTime
-                dbg("start press: quiet=$late queue=${clickQueue.size} tick=${DungeonListener.currentTime} fired=$clicksFired")
+                // fork (owner, 2026-11-28): a start press is never held in clickQueue. resetSolver() clears the
+                // queue, so the next press of a burst destroyed the press queued before it - the device got one
+                // chain and no skip (measured 13:43/13:48, "skip check: 1 lamps -> FAILED"). A press that would
+                // share a server tick with the one before it is still deferred, by itself, one tick: Hypixel counts
+                // one press a tick and would drop it.
+                if (late) deferStartPress(event)
+                else if (queuing) lastClick = DungeonListener.currentTime
+                dbg("start press: quiet=$late queue=$queued tick=${DungeonListener.currentTime} fired=$clicksFired")
                 //#endif
                 return
             }
@@ -553,6 +557,19 @@ object SimonSays: Feature("Simon Says Solver") {
         lastClick = DungeonListener.currentTime
         val result = mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit)
         if (result is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
+    }
+
+    /** fork: a start press sharing a server tick with the one before it - held, and sent on the next tick by itself. */
+    private fun deferStartPress(event: PlayerInteractEvent) {
+        val hit = mc.hitResult as? BlockHitResult ?: return
+        event.cancel()
+        ThreadUtils.scheduledTaskServer(1) {
+            mc.execute {
+                lastClick = DungeonListener.currentTime
+                val p = mc.player ?: return@execute
+                if (mc.gameMode?.useItemOn(p, InteractionHand.MAIN_HAND, hit) is InteractionResult.Success) p.swing(InteractionHand.MAIN_HAND)
+            }
+        }
     }
 
     // fork (owner 2026-11-28): where the countdown search starts, and the floor it restarts from after a reset.
