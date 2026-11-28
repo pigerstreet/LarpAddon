@@ -255,6 +255,9 @@ object SimonSays: Feature("Simon Says Solver") {
             dbg("goldor line: clicks=${startClicks.value} startDelay=${startDelay.value} clickDelay=${startClickDelay.value} tunedPing=${tunedPing.value} serverTicks=${serverTickClicks.value} avgPing=${ServerUtils.averagePing} curPing=${ServerUtils.currentPing} tps=${ServerUtils.tps} aim=${PlayerUtils.getSelectionBlock()}")
             // fork: a player standing in the crosshair no longer hides the button from the aim check
             val aimed = PlayerUtils.getSelectionBlock() == startButton || startButtonBehindEntity() != null
+            // fork (owner, 2026-11-28): say so when the burst is skipped for want of an aim - otherwise Auto Start just
+            // does nothing and the run reads as "the skip failed" (measured 16:03/16:12/16:18: aim=null, no clicks).
+            if (! aimed) ChatUtils.modMessage("&bSimon Says: &enot looking at the start button when Goldor spoke - no auto start")
             countdownRun = false
             tuneRun = aimed && autoTune.value && ! serverTickClicks.value
             clicksFired = 0
