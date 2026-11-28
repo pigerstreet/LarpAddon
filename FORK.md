@@ -1318,55 +1318,6 @@ Review fixes: the armed `PacketEvent.Sent` branch also clears `inLoadoutMenu` / 
 cancelled real open had set the flag, so without this the bound keys were swallowed in other container screens until the next menu); `CenterCursorOnMenus`'s
 open-screen Post handler returns when no container screen exists (Engineer Client cancelled the open); `WardrobeKeybinds.pendingAutoClose` is @Volatile.
 
-## Simon Says Auto Start: Start After Countdown
-
-`SimonSays.kt` Auto Start used to fire at Goldor's line plus Start Delay, tuned by Auto Tune. Engineer Client's P3 Start Countdown (`DevStartCountdown`) is the
-more accurate clock: Storm's death line arms 60 server ticks (the "son" line re-arms it at 18), and GO is when `ticksLeft - pingLag <= 0`. New settings `Start After
-Countdown` (default on) and `Countdown Offset` (ms, first click only). `countdownGo()` aim-checks on the main thread and then clicks `Start Clicks` times, `Start Click
-Delay` ticks apart. Start Delay, Tuned Ping, Server Tick Clicks and Goldor's `Learned Offset` are not used on this path. Goldor's line only runs the old path when the
-countdown was never armed or never fired (Storm's line missed).
-
-Two things measured on the owner's machine (2026-11-26) are why this is not a straight copy of EC's arithmetic, and why the path is now self-tuning:
-
-- `pingLag` used the largest of the last 40 ticks' ping. With tps around 20 that max holds one lag spike for two seconds, so the whole burst could fire up to a
-  second before the devices worked and all three clicks were dropped - the 15:52 run failed with the first lamp at +860 ms while the successful 15:47 run lit its
-  three at +3.2 s. It now uses the latest reading, and skips a 0 (before the first ping sample) rather than appending it.
-- It fires one tick after EC's GO (`cdTicks - pingLag < 0`), because the two mods arm the same chat line but not always on the same tick, and the owner saw the
-  click go out before EC's counter reached 0.
-- Auto Tune learned nothing here (`tuneRun` was false), so with Start Delay 0 there was no way to correct the burst. The path now has its own `Countdown Learned
-  Offset` (0..300 ms, default 0), added to `Countdown Offset` and tuned by the same skip check: a failed skip moves it 20 ms later, a run of skips moves it 2 ms
-  earlier, saved with the config. Goldor's `Learned Offset` stays separate on purpose - it is measured from the 330 ms base of that path and a value learned there
-  (the owner's 196) would be far too late here. The intent is that no manual setting is needed.
-
-Notes for when this conflicts: keep the two extra settings, the Storm-line and `TickEvent.Server` handlers, the `handled` early return in the Goldor-line
-handler, and `countdownGo()` with its `cdTicks`/`cdFired`/`pingTicks`/`countdownRun` state, plus the countdown branch in `tuneAfter`. Needs the game: whether GO
-lines up with the accept window and whether the 20 ms failure step converges in a few runs.
-
-## Simon Says: Start Button Highlight
-
-While the device is waiting for its first press (`LocationUtils.F7Phase == 3 && stage <= 0`) `SimonSays.kt` draws the start button's own outline
-over `startButton` (110,121,91) with `phase = true`, so it renders through players. The button's block shape is what is boxed
-(`getBlockState(pos).getShape(level, pos)`), not the whole cell and not an inflated cube, so the highlight is the button on its attached face rather than the
-block it is mounted on; an empty shape (chunk not loaded, block gone) draws nothing. The owner asked for this because teammates leap on top of him before Simon Says and cover the button; the box
-disappears the moment the sequence starts (`stage > 0`, i.e. a press was accepted). Settings `Start Button Highlight` (default on) and `Start Button Color` (default
-`Color.CYAN`) sit next to Outline and Phase, outside the CHEAT block, so the LEGIT jar draws it too.
-
-Notes for when this conflicts: keep the two settings, the `renderStartBox` call before the `solution.isEmpty()` early return (the solution is empty while the
-button is waiting, so a call after it would never draw), and `renderStartBox` itself. Needs the game: whether the button's own outline reads clearly at the
-device distance now that it is no longer padded out to a whole block.
-
-## Simon Says: Queue Clicks (from Engineer Client's reverted "Simon Says changes")
-
-Hypixel counts one press per server tick and drops a second in the same tick. `handleClick` already cancelled a grid press in the same `DungeonListener.currentTime`
-tick as the last one, which lost it. With `Queue Clicks` (CHEAT jar only, default on) a right-click press that would be the second one in a tick, on a grid button or the start
-button (so Auto Start's clicks too), is cancelled and held in `clickQueue`; a `TickEvent.Server` hop (`mc.execute { sendQueuedClick() }`) sends one held press per tick through
-`useItemOn` and the swing. The solver advances when the press is accepted into the queue, not when it is sent, as it always did on a click. A grid press that comes in
-while the queue is not empty also waits (keeps the order), and is checked against `solution` as before (Block Wrong Clicks still applies). `resetSolver()` clears the queue.
-Not queued: left clicks, and the Auto Start click that goes through `useItemOn` when a player is in the crosshair.
-
-Notes for when this conflicts: keep `queuing` / `late` and the two `//#if CHEAT` blocks in `handleClick`, `clickQueue`, `enqueueClick`, `sendQueuedClick` and the
-`TickEvent.Server` hop. Needs the game: whether replaying through `useItemOn` lands one per server tick under real lag.
-
 ## Hub Map: hardcoded image
 
 `src/main/resources/assets/noammaddons/hub-map.png` is the owner's FACEITSync card (1081x354, scaled to 1664 wide and centred on a transparent
