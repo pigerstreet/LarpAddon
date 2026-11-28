@@ -280,12 +280,10 @@ object SimonSays: Feature("Simon Says Solver") {
             }
         }
 
-        // fork: the server's side of the story for the debug log: the start button and the first lantern, timed from Goldor's line.
-        // (The start button carries the server tick it was processed on and the time after the line, so three presses the
-        //  server counted in one tick - two dropped - are visible next to the clicks.)
+        // fork: the server's side of the story for the debug log: the start button and the first lantern, timed from Goldor's line
         register<BlockChangeEvent> {
             if (lineAt == 0L || System.nanoTime() - lineAt > 15_000_000_000L) return@register
-            if (event.pos == startButton) dbg("start button -> ${level.getBlockState(event.pos)} tick=${DungeonListener.currentTime} afterLine=${(System.nanoTime() - lineAt) / 1_000_000}ms")
+            if (event.pos == startButton) dbg("start button -> ${level.getBlockState(event.pos)}")
             else if (event.pos in obsidians && event.newBlock == Blocks.SEA_LANTERN) dbg("device started: lantern at ${event.pos}")
         }
 
