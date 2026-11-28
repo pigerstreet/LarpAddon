@@ -97,8 +97,12 @@ object PartyFinder: Feature(), ICommandProvider {
     private val kickedPlayers = Collections.synchronizedSet(HashSet<String>())
 
     /// fork: the optional non-word prefix lets a name another mod badged (NoFrills' block list) still match, so a blocked
-    /// player gets stats, the missing-class count and the prefetch like everyone else
-    private val partyMembersRegex = Regex("^\\s*(?:[^\\w\\s]+\\s*)?(\\w{1,16}):?\\s+(Archer|Tank|Berserk|Healer|Mage)\\s*\\((\\d+)\\)\\s*$")
+    /// player gets stats, the missing-class count and the prefetch like everyone else.
+    /// fork (2026-11-29): the level's brackets are optional. The listing's member line is the only place the stats, the
+    /// missing-class list and the prefetch key on, and it used to be the one shape that silently matched nothing - a line
+    /// rendered as "Name: Archer 45" instead of "Name: Archer (45)" left the tooltip exactly as Hypixel wrote it, with no
+    /// stats and no "(Loading...)" to say a lookup was even tried.
+    private val partyMembersRegex = Regex("^\\s*(?:[^\\w\\s]+\\s*)?(\\w{1,16}):?\\s+(Archer|Tank|Berserk|Healer|Mage)\\s*\\(?\\s*(\\d+)\\s*\\)?\\s*$")
     private val pfTimeRegex = Regex("(?<![\\w:.])(?:sub\\s*)?(?:(\\d+)[:.]?([0-5])([\\dx])|(\\d{1,2}))(?![\\w:]|\\.\\d)", RegexOption.IGNORE_CASE) // https://regex101.com/r/cFt0mB/1
     private val levelRequiredRegex = Regex("Dungeon Level Required:\\s*(\\d+)")
     private val floorRegex = Regex("Floor:\\s*Floor\\s+(\\w+)")
@@ -328,8 +332,11 @@ object PartyFinder: Feature(), ICommandProvider {
                 /// expects, and it throws inside a container-open handler, so the rest of the handler is
                 /// lost with it. `getOrNull` leaves the menu unrecognised instead, which is exactly what
                 /// the star being absent already does.
-                event.items[50]?.takeIf { it.`is`(Items.NETHER_STAR) }?.lore?.getOrNull(5)?.let {
-                    if (! it.contains("§aCombat Level: ")) {
+                /// fork (2026-11-29): the dungeon finder is the one whose star mentions no Combat Level,
+                /// but the line that says so used to be read by index - one line added above it and the
+                /// whole overlay (stats, missing classes, prefetch) silently did nothing at all.
+                event.items[50]?.takeIf { it.`is`(Items.NETHER_STAR) }?.lore?.takeIf { it.isNotEmpty() }?.let { lore ->
+                    if (lore.none { it.contains("Combat Level:") }) {
                         inPartyFinder = true
                     }
                 }

@@ -1318,6 +1318,20 @@ Review fixes: the armed `PacketEvent.Sent` branch also clears `inLoadoutMenu` / 
 cancelled real open had set the flag, so without this the bound keys were swallowed in other container screens until the next menu); `CenterCursorOnMenus`'s
 open-screen Post handler returns when no container screen exists (Engineer Client cancelled the open); `WardrobeKeybinds.pendingAutoClose` is @Volatile.
 
+## Party Finder: a listing whose member line lost its brackets still gets its stats
+
+`PartyFinder.kt` keys the whole tooltip overlay on two shapes it does not own: `partyMembersRegex` for a member line, and
+`inPartyFinder` for "this is the dungeon Party Finder" (the nether star's lore at index 5 mentions no `Combat Level:`).
+When either shape moves, nothing says so - no stats, no `(Loading...)`, no `(Failed)`, no missing-class line, no prefetch -
+because every one of them is skipped silently. Owner, 2026-11-29: the per-player cata/secrets/MP/PB he had always got from
+this mod stopped appearing while every switch for it was still on. The level's brackets are now optional
+(`\(?\s*(\d+)\s*\)?`) and the star is read by content rather than by index (any line mentioning `Combat Level:` means a
+non-dungeon finder). Both are supersets of the old shapes, so a listing that used to match still matches.
+
+Notes for when this conflicts: keep the optional brackets in `partyMembersRegex` and the `lore.none { ... "Combat Level:" }`
+test in the `"Party Finder"` branch of `ContainerFullyOpenedEvent` (and the `it.isNotEmpty()` guard that keeps an empty star
+lore from being read as the dungeon finder).
+
 ## Hub Map: hardcoded image
 
 `src/main/resources/assets/noammaddons/hub-map.png` is the owner's FACEITSync card (1081x354, scaled to 1664 wide and centred on a transparent
