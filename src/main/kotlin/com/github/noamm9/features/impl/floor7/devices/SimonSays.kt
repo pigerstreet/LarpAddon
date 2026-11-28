@@ -772,7 +772,7 @@ object SimonSays: Feature("Simon Says Solver") {
             val since = (System.nanoTime() - lastPressNs) / 1_000_000.0
             if (since < MIN_PRESS_MS) {
                 dbg("click $n held ${MIN_PRESS_MS - since}ms: the press before it was ${since}ms ago")
-                ThreadUtils.setTimeout(Math.ceil(MIN_PRESS_MS - since).toInt().coerceAtLeast(20)) { startClick(n) }
+                ThreadUtils.setTimeout(Math.ceil(MIN_PRESS_MS - since).toInt().coerceAtLeast(20)) { mc.execute { startClick(n) } }
                 return
             }
         }
