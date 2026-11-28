@@ -383,8 +383,13 @@ object SimonSays: Feature("Simon Says Solver") {
             if (clickedPos == startButton) {
                 resetSolver()
                 //#if CHEAT
-                if (late) enqueueClick(event)
-                else if (queuing) lastClick = DungeonListener.currentTime
+                // fork (owner, 2026-11-28): a start press is never held in clickQueue. Auto Start already spaces the
+                // burst by Start Click Delay (4+ ticks), so Hypixel's one-press-a-tick rule is not at risk, and
+                // holding one lost it: resetSolver() clears the queue, so the next press of the burst destroyed the
+                // press queued before it - the device got one chain and no skip (measured 13:43/13:48, "skip check:
+                // 1 lamps -> FAILED", while the identical burst at 13:37 skipped when nothing was queued).
+                if (queuing) lastClick = DungeonListener.currentTime
+                dbg("start press: quiet=$late queue=${clickQueue.size} tick=${DungeonListener.currentTime} fired=$clicksFired")
                 //#endif
                 return
             }
