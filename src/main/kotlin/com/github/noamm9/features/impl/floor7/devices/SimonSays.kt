@@ -47,6 +47,11 @@ object SimonSays: Feature("Simon Says Solver") {
     private val outline by ToggleSetting("Outline", false).withDescription("Renders the box with an outline.")
     private val phase by ToggleSetting("Phase", true).withDescription("Renders the box through walls.")
 
+    // fork: teammates leap on top of you while you wait for Simon Says and cover the start button.
+    // The aqua box is drawn through players and stops as soon as the sequence starts.
+    private val startHighlight by ToggleSetting("Start Button Highlight", true).withDescription("Marks the start button in aqua through players until Simon Says starts.")
+    private val startColor by ColorSetting("Start Button Color", Color.CYAN).withDescription("Color of the start button highlight.").showIf { startHighlight.value }
+
     private val buttonNumbers by ToggleSetting("Button Numbers", false).withDescription("Displays numbers for the current sequence.")
     private val numberColor by ColorSetting("Number Color", Color.WHITE, false).withDescription("Color of the button numbers.").showIf { buttonNumbers.value }
 
@@ -253,6 +258,12 @@ object SimonSays: Feature("Simon Says Solver") {
 
         register<RenderWorldEvent> {
             if (LocationUtils.F7Phase != 3) return@register
+
+            // fork: the start button is marked until the device starts (stage > 0 means a press
+            // was already accepted). It is drawn through players on purpose: that is the moment
+            // teammates land on top of you and the button disappears behind them.
+            if (startHighlight.value && stage <= 0) event.ctx.renderStartBox(startColor.value)
+
             if (solution.isEmpty()) return@register
 
             for (i in solution.indices) {
@@ -464,6 +475,21 @@ object SimonSays: Feature("Simon Says Solver") {
         canBreak = false
         wasBroken = false
         startTick = 0L
+    }
+
+    // fork: a box over the start button itself, always through walls, so players standing on it
+    // cannot hide it. The button's own shape is used rather than the whole cell it sits in, so the
+    // highlight is the button on its attached face and not the block it is mounted on.
+    private fun RenderContext.renderStartBox(color: Color) {
+        val shape = level.getBlockState(startButton).getShape(level, startButton)
+        if (shape.isEmpty) return
+        val bounds = shape.bounds()
+        renderBoxBounds(
+            startButton.x + bounds.minX, startButton.y + bounds.minY, startButton.z + bounds.minZ,
+            startButton.x + bounds.maxX, startButton.y + bounds.maxY, startButton.z + bounds.maxZ, color,
+            outline = true,
+            phase = true
+        )
     }
 
     private fun RenderContext.renderSSBox(pos: BlockPos, color: Color) {
