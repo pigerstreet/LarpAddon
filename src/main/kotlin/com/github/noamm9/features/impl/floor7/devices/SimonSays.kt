@@ -755,28 +755,12 @@ object SimonSays: Feature("Simon Says Solver") {
         ChatUtils.modMessage("&bSimon Says auto start: &e${if (skipped) "skips in a row" else "skip failed"}, ${if (cd) "countdown" else "click"} offset ${after}ms")
     }
 
-    /** fork: when the last burst press was sent (System.nanoTime), for the minimum gap below. */
-    @Volatile private var lastPressNs = 0L
-    /** fork: the smallest gap between burst presses. The button is "powered" for about two ticks and the server needs
-     * a tick of its own per press; 200 ms (the default Start Click Delay) is too tight when the server stalls. */
-    private const val MIN_PRESS_MS = 300.0
 
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
     private fun startClick(n: Int) {
-        // fork (owner, 2026-11-28): a floor on the gap between burst presses. The button is "powered" for about two
-        // ticks and Hypixel counts one press a tick, so presses 200 ms apart survive only when the server processes
-        // them on separate ticks; in the 16:53/16:58 runs the server took the first press ~230 ms late and then counted
-        // the next two in one tick - one chain, one lamp, "skip check: 1 lamps -> FAILED". The runs that skipped paced
-        // their presses ~275 ms apart at the server. Presses closer than this are re-armed instead of sent.
-        if (n > 1) {
-            val since = (System.nanoTime() - lastPressNs) / 1_000_000.0
-            if (since < MIN_PRESS_MS) {
-                dbg("click $n held ${MIN_PRESS_MS - since}ms: the press before it was ${since}ms ago")
-                ThreadUtils.setTimeout(Math.ceil(MIN_PRESS_MS - since).toInt().coerceAtLeast(20)) { mc.execute { startClick(n) } }
-                return
-            }
-        }
-        lastPressNs = System.nanoTime()
+        // (there was a 300 ms minimum gap here for one evening: it stretched the burst past the device's accept window -
+        //  the 00:31 run's third press landed at +1447 ms with the first lamp at +1574 and was processed at +1692, after
+        //  the show had started, so the device reset and the skip failed. The runs that skipped fired 200 ms apart.)
         clicksFired ++
         dbg("click $n fired ${(System.nanoTime() - lineAt) / 1_000_000}ms after the line, hit=${mc.hitResult?.type} aim=${PlayerUtils.getSelectionBlock()} ping=${ServerUtils.averagePing}")
         if (mc.hitResult?.type != HitResult.Type.ENTITY) return PlayerUtils.rightClick()
