@@ -46,7 +46,7 @@ class RoomTile(override val x: Int, override val z: Int, var data: RoomData): Ti
     }.value
 
 
-    fun addToUnique(row: Int, column: Int, roomName: String = data.name) {
+    fun addToUnique(row: Int, column: Int, roomName: String = data.name) = apply {
         val unique = DungeonScanner.uniqueRooms[roomName]
 
         if (unique == null) {
@@ -59,5 +59,16 @@ class RoomTile(override val x: Int, override val z: Int, var data: RoomData): Ti
             unique.addTile(column, row, this)
             uniqueRoom = unique
         }
+    }
+
+    fun removeFromUnique() = apply {
+        val unique = uniqueRoom ?: return@apply
+        unique.removeTile(this)
+        if (unique.tiles.isNotEmpty()) return@apply
+
+        DungeonScanner.uniqueRooms.remove(unique.name, unique)
+        DungeonScanner.cryptCount -= unique.data.crypts
+        DungeonScanner.secretCount -= unique.data.secrets
+        if (DungeonScanner.mimicRoom == unique) DungeonScanner.mimicRoom = null
     }
 }
