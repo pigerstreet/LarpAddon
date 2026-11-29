@@ -12,6 +12,7 @@ import com.github.noamm9.utils.MathUtils.add
 import com.github.noamm9.utils.MathUtils.toVec
 import com.github.noamm9.utils.NumbersUtils.toFixed
 import com.github.noamm9.utils.dungeons.DungeonListener
+import com.github.noamm9.utils.dungeons.enums.DungeonClass
 import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.ui.hud.AlertStyle
 import com.github.noamm9.ui.utils.Resolution
@@ -395,6 +396,8 @@ object SimonSays: Feature("Simon Says Solver") {
      * filter drops an identical second line. Sent for a failed skip, and with the break message.
      */
     private fun spamSsrs() {
+        // fork (owner, 2026-11-29): only while you play healer; SS Broke! and SS Started Again! go out for every class
+        if (DungeonListener.thePlayer?.clazz != DungeonClass.Healer) return
         ChatUtils.sendCommand("pc " + List(32) { "SSRS" }.joinToString(" "))
         ChatUtils.sendCommand("pc " + List(30) { "SSRS" }.joinToString(" "))
     }
