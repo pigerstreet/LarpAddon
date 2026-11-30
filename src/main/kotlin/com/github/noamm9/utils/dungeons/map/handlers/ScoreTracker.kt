@@ -202,7 +202,8 @@ object ScoreTracker: ISelfInit {
         }
     }
 
-    fun registerBatKill(uuid: String) = batKillers.size < maxBats && batKillers.add(uuid)
+    // fork: own kills are keyed undashed, teammates' by the Mojang cache uuid (dashed when it came from the API), so one player counted twice
+    fun registerBatKill(uuid: String) = batKillers.size < maxBats && batKillers.add(uuid.replace("-", ""))
 
     private fun KMutableProperty0<Boolean>.onKill(packet: WebSocketPacket, event: DungeonEvent) {
         if (get()) return

@@ -135,7 +135,8 @@ object DungeonListener: ISelfInit {
                     val username = match.groups["username"]?.value?.takeUnless { it == "You" } ?: mc.user.name
                     val reason = match.groups["reason"]?.value ?: ""
                     scope.launch {
-                        while (thePlayer == null) delay(1)
+                        // fork: bounded, a world change used to leave this polling every ms and post a stale death into the next dungeon
+                        if (kotlinx.coroutines.withTimeoutOrNull(5000) { while (thePlayer == null) delay(1) } == null) return@launch
                         if (username == mc.user.name) thePlayer?.isDead = true
                         EventBus.post(DungeonEvent.PlayerDeathEvent(username, reason))
                     }
