@@ -1422,3 +1422,20 @@ Notes for when this conflicts: keep the three `internal` modifiers and the `setS
 devonian (its party websocket) call it by reflection, so a teammate who runs only one of those still shows on this map.
 Room names are compared without spaces, hyphens and zero-width characters, plus four aliases (devonian's "Silvers Sword",
 "Pillars", "Mini Rail Track", "Blaze"). A count only goes up. Runs on the client thread. Nothing here opens a connection.
+
+## AutoGFS: one request per item per 20 s
+
+`features/impl/dungeon/AutoGFS.kt`: `gfs()` records when each item was last asked for, and `refill()` skips an item asked
+for in the last 20 s; the record clears on world change. A `/gfs` lands seconds after it is queued (3 s command spacing),
+so a second check inside that window counted the same shortfall and asked again, overfilling Inflatable Jerry.
+Notes for when this conflicts: keep `requestedAt` / `recentlyRequested` and the `!recentlyRequested(...)` term in the
+`pending` filter; everything else is upstream's.
+
+## WebSocket: reconnect on account switch (upstream 99fbbacd, ported small)
+
+`utils/network/ApiAuth.kt` re-authenticates on the first world change after `mc.user.profileId` changes, and a
+generation counter stops the old account's refresh timers; `websocket/WebSocket.kt` `dropSession()` closes the socket so
+`connect()`'s retry reconnects with the new name and token. Upstream rewrote ApiAuth onto a StateFlow and WebSocket
+onto `WebSocketMessageEvent`; the fork keeps its own event, backoff and first-failure chat line and takes only the
+behaviour. Notes for when this conflicts: if upstream's structure is taken wholesale, drop this section and re-check
+the fork's auth backoff (2/4/8/15 min) and the WebSocket failure-chat patch survive.

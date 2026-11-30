@@ -43,6 +43,7 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
         register<WorldChangeEvent> {
             pyHappened = false
             emptySacks.clear()
+            requestedAt.clear()
         }
 
         ThreadUtils.loop({ delay.value * 1000 }) { if (! onlyAtStart.value) refill() }
@@ -103,7 +104,7 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
             RefillEntry(tntCount, 64, "superboom_tnt", refillTNT.value),
             RefillEntry(leapCount, 16, "spirit_leap", refillLeaps.value),
             RefillEntry(twilightCount, 64, "twilight_arrow_poison", refillTwilight.value && DungeonListener.thePlayer?.clazz == DungeonClass.Mage),
-        ).filter { it.enabled && (atStart || it.current > 0) && it.max - it.current >= (if (atStart) 1 else 4) && it.gfsName !in emptySacks }
+        ).filter { it.enabled && (atStart || it.current > 0) && it.max - it.current >= (if (atStart) 1 else 4) && it.gfsName !in emptySacks && ! recentlyRequested(it.gfsName) }
 
         if (pending.isEmpty()) return
         /// fork: with Only At Run Start this is the only refill that runs, so it tops up everything at once
@@ -114,7 +115,14 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
         gfs(target.gfsName, target.max - target.current)
     }
 
+    /// fork: a /gfs lands seconds after it is asked for (it waits in the 3 s command queue behind the others), so a
+    /// second check inside that window - the run-start event arriving twice, or the next periodic check - counted the
+    /// same shortfall again and asked for it twice: the Inflatable Jerry over-refill. One request per item per 20 s.
+    private val requestedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun recentlyRequested(id: String) = System.currentTimeMillis() - (requestedAt[id] ?: 0L) < 20_000L
+
     private fun gfs(id: String, count: Int) {
+        requestedAt[id] = System.currentTimeMillis()
         ChatUtils.sendCommand("gfs $id $count", 3000)
         ThreadUtils.setTimeout(5000) { chatListener.unregister() }
         chatListener.register()
