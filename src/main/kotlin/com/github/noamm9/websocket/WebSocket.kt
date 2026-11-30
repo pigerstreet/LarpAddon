@@ -58,6 +58,12 @@ object WebSocket: ISelfInit {
 
     fun isConnected() = session?.isActive == true
 
+    /// fork (upstream 99fbbacd): the socket was opened with the previous account's name and token; closing it
+    /// lets connect()'s finally reconnect as the new account once ApiAuth has its token.
+    fun dropSession() {
+        session?.cancel()
+    }
+
     fun send(packet: Any) = scope.launch {
         val socket = session?.takeIf(WebSocketSession::isActive) ?: return@launch
         val json = GsonUtils.gson.toJsonTree(packet).asJsonObject

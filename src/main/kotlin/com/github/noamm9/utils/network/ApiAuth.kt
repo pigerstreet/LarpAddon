@@ -6,6 +6,7 @@ import com.github.noamm9.NoammAddons.logger
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.event.EventBus.register
 import com.github.noamm9.event.impl.GameStartEvent
+import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.init.types.ISelfInit
 import com.github.noamm9.interfaces.IAccountProfileKeyPairManager
 import com.github.noamm9.mixin.IMinecraft
@@ -14,6 +15,7 @@ import com.github.noamm9.utils.GsonUtils.encode
 import com.github.noamm9.utils.ThreadUtils.async
 import com.github.noamm9.utils.ThreadUtils.setTimeout
 import com.github.noamm9.utils.network.WebUtils.client
+import com.github.noamm9.websocket.WebSocket
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -37,6 +39,15 @@ object ApiAuth: ISelfInit {
     private var failedAuths = 0
     @Volatile var outdated = false
         private set
+    /// fork (upstream 99fbbacd, ported small): the account the running auth chain is for; a new chain bumps
+    /// the generation so the old chain's scheduled refreshes stop instead of running beside it.
+    @Volatile private var authFor: UUID? = null
+    @Volatile private var generation = 0
+
+    private fun later(ms: Long) {
+        val gen = generation
+        setTimeout(ms) { if (gen == generation) updateToken() }
+    }
 
     internal val token get() = tokenInfo?.token
 
@@ -44,20 +55,32 @@ object ApiAuth: ISelfInit {
         register<GameStartEvent> {
             async(::updateToken)
         }
+        /// fork (upstream 99fbbacd): an account switch keeps the old account's token and socket; re-auth and reconnect.
+        register<WorldChangeEvent> {
+            val id = mc.user.profileId
+            if (authFor == null || id == authFor) return@register
+            logger.info("[ApiAuth] Account changed to ${mc.user.name}, re-authenticating")
+            generation ++
+            tokenInfo = null
+            failedAuths = 0
+            async(::updateToken)
+            WebSocket.dropSession()
+        }
     }
 
     private suspend fun updateToken(): Unit = try {
+        authFor = mc.user.profileId
         val resolved = getProfileKeyPair() ?: return run {
             logger.error("[ApiAuth] No key pair available.")
             keyPairUnavailable = true
-            setTimeout(5 * 60 * 1000L, ::updateToken)
+            later(5 * 60 * 1000L)
         }
 
         keyPairUnavailable = false
 
         val signedData = signRandomData(resolved.privateKey) ?: return run {
             logger.error("[ApiAuth] Failed to sign random data, retrying in 5 minutes")
-            setTimeout(5 * 60 * 1000L, ::updateToken)
+            later(5 * 60 * 1000L)
         }
 
         val request = TokenRequest(
@@ -86,7 +109,7 @@ object ApiAuth: ISelfInit {
             /// for a quarter of an hour.
             val minutes = minOf(15, 2 shl minOf(failedAuths++, 3))
             logger.error("[ApiAuth] Auth failed (${response.status}): $error, retrying in $minutes minutes")
-            setTimeout(minutes * 60 * 1000L, ::updateToken)
+            later(minutes * 60 * 1000L)
         }
         failedAuths = 0
 
@@ -94,10 +117,10 @@ object ApiAuth: ISelfInit {
         val refreshAtMillis = (tokenResponse.expiresAt - tokenResponse.issuedAt) - 5 * 60 * 1000
 
         logger.info("[ApiAuth] Successfully authenticated, refreshing in ${refreshAtMillis / 1000}s")
-        setTimeout(refreshAtMillis, ::updateToken)
+        later(refreshAtMillis)
     } catch (e: Exception) {
         logger.error("[ApiAuth] Unexpected error during auth, retrying in 15 minutes", e)
-        setTimeout(15 * 60 * 1000L, ::updateToken)
+        later(15 * 60 * 1000L)
     }
 
     private suspend fun getProfileKeyPair(): ProfileKeyPair? = withContext(Dispatchers.IO) {
