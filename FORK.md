@@ -1415,3 +1415,10 @@ Notes for when this conflicts: keep the setting in `LeapMenu.kt` and the one `Le
 `LeapMenuApi.setSetting(name, value)` sets one of the custom leap menu's own settings by name (Show Last Door Opener, Door Opener Color, Announce Leap, Leap Message, Left Click Only, Instant Open, Leap Order) and saves the config. It takes Boolean, String, or Int (colour as RGB, Leap Order as the dropdown index) and answers false for anything else. engineerClient reads it by reflection (optional, like `hideHudMap`) and calls it when the matching setting in its own Leap Menu changes. `leftClickOnly`, `announceSpiritLeaps` and `leapMsg` in `LeapMenu.kt` went from `private` to `internal` so the API can reach them. Owner request, 2026-11-27.
 
 Notes for when this conflicts: keep the three `internal` modifiers and the `setSetting` function; a renamed setting needs its string in the `when`.
+
+## Room secrets API: teammates' counts from other mods' sockets
+`utils/dungeons/map/handlers/RoomSecretsApi.offer(room, secrets)` raises a room's found-secrets count on the map, the way
+`S2CPacketRoomSecrets` does for this mod's own relay. engineerClient (Odin's `ws.odtheking.com/<lobby>` room sync) and
+devonian (its party websocket) call it by reflection, so a teammate who runs only one of those still shows on this map.
+Room names are compared without spaces, hyphens and zero-width characters, plus four aliases (devonian's "Silvers Sword",
+"Pillars", "Mini Rail Track", "Blaze"). A count only goes up. Runs on the client thread. Nothing here opens a connection.
