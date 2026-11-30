@@ -76,8 +76,10 @@ object ItemOverlays: Feature("Display info about various items.") {
     }
 
     private fun drawBowUltimate(context: GuiGraphicsExtractor, stack: ItemStack, x: Int, y: Int) {
+        // fork: the type test runs first for both modes, so the non-bow slots of a chest or the hotbar never pay for the
+        // skyblockId lookup (it allocates an Optional per call, and this runs per slot per frame).
+        if (stack.item !is BowItem) return
         if (bowUltimate.value == 1 && stack.skyblockId != "TERMINATOR") return
-        if (bowUltimate.value == 2 && stack.item !is BowItem) return
 
         val ultimate = stack.customData.getCompoundOrEmpty("enchantments").keySet().firstOrNull { it.startsWith("ultimate_") } ?: return
         val abbreviation = ultimateAbbreviation(ultimate.removePrefix("ultimate_"))
