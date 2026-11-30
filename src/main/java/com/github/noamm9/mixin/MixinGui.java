@@ -4,6 +4,7 @@ import com.github.noamm9.debug.DebugHUD;
 import com.github.noamm9.event.EventBus;
 import com.github.noamm9.event.impl.ActionBarMessageEvent;
 import com.github.noamm9.event.impl.RenderOverlayEvent;
+import com.github.noamm9.features.impl.general.ItemOverlays;
 import com.github.noamm9.features.impl.general.ItemRarityFeature;
 import com.github.noamm9.features.impl.misc.Camera;
 import com.github.noamm9.features.impl.misc.Tweaks;
@@ -124,6 +125,12 @@ public abstract class MixinGui {
         if (ItemRarityFeature.getDrawOnHotbar().getValue()) {
             ItemRarityFeature.onSlotDraw(graphics, itemStack, x, y);
         }
+    }
+
+    // fork: at TAIL, so the bow ultimate label is drawn over the item, not under it (see ItemOverlays.bowUltimate).
+    @Inject(method = "extractSlot", at = @At("TAIL"))
+    private void onRenderHotbarSlotPost(GuiGraphicsExtractor graphics, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack itemStack, int seed, CallbackInfo ci) {
+        ItemOverlays.INSTANCE.onHotbarSlotDraw(graphics, itemStack, x, y);
     }
 
     @Inject(method = "extractSelectedItemName", at = @At("HEAD"), cancellable = true)

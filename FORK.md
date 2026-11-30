@@ -1439,3 +1439,17 @@ generation counter stops the old account's refresh timers; `websocket/WebSocket.
 onto `WebSocketMessageEvent`; the fork keeps its own event, backoff and first-failure chat line and takes only the
 behaviour. Notes for when this conflicts: if upstream's structure is taken wholesale, drop this section and re-check
 the fork's auth backoff (2/4/8/15 min) and the WebSocket failure-chat patch survive.
+
+## Item overlays: bow ultimate enchant label
+
+`features/impl/general/ItemOverlays.kt` draws a bow's ultimate enchant into its slot without a tooltip (`bowUltimate`,
+dropdown Off / Terminators only / All bows, default Terminators only): SE (Soul Eater), Dupl (Duplex, also matched as
+`reiterate`), FT (Fatal Tempo), OFA (One For All); another ultimate falls back to its initials, or to a four-letter
+capitalised word when its id is a single word. It reads `customData.enchantments` - the same key `TermAutoClicker`
+checks for `ultimate_rend` - so no lore parsing and no per-slot allocation beyond the key scan.
+`MixinGui.onRenderHotbarSlot` calls `ItemOverlays.onHotbarSlotDraw`, which draws only this label, so the cake and book
+overlays keep their previous inventory-only scope. Owner request, 2026-12-01.
+
+Notes for when this conflicts: keep the `bowUltimate` setting, `drawBowUltimate` / `ultimateAbbreviation`, and the one
+line in `MixinGui` before the `ItemRarityFeature` block. engineerClient may add this upstream; if it ships an
+equivalent, delete all three and take theirs, unless this abbreviation set is the one wanted.
