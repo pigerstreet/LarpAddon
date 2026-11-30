@@ -119,10 +119,12 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
     /// second check inside that window - the run-start event arriving twice, or the next periodic check - counted the
     /// same shortfall again and asked for it twice: the Inflatable Jerry over-refill. One request per item per 20 s.
     private val requestedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private fun recentlyRequested(id: String) = System.currentTimeMillis() - (requestedAt[id] ?: 0L) < 20_000L
+    /// fork: nanoTime, not wall clock - currentTimeMillis can step (NTP correction) and would either let a second
+    /// request through inside the 20 s window or suppress a real refill after a forward step.
+    private fun recentlyRequested(id: String) = System.nanoTime() - (requestedAt[id] ?: 0L) < 20_000_000_000L
 
     private fun gfs(id: String, count: Int) {
-        requestedAt[id] = System.currentTimeMillis()
+        requestedAt[id] = System.nanoTime()
         ChatUtils.sendCommand("gfs $id $count", 3000)
         ThreadUtils.setTimeout(5000) { chatListener.unregister() }
         chatListener.register()
