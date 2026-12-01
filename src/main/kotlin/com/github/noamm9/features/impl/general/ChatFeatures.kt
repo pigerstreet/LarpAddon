@@ -29,9 +29,7 @@ object ChatFeatures: Feature(jsonName = "Chat", description = "Useful tweaks for
     private val explosiveShotDamage by ToggleSetting("Explosive Shot Damage", true).withDescription("Shows the damage per enemy dealt by your Explosive Shot.")
     private val chatEmoji by ToggleSetting("Chat Emoji", true).withDescription("Lets you use [MVP++] emojis in chat")
 
-    //#if CHEAT
     private val autoDialogue by ToggleSetting("Auto dialogue").withDescription("Automatically continues dialogues with NPCs.")
-    //#endif
 
     private val uselessMessages by lazy { DataDownloader.loadJson<List<String>>("uselessMessages.json").map(::Regex) }
     private val customHiders = PogObject("customHiders", mutableListOf<Regex>())
@@ -125,7 +123,6 @@ object ChatFeatures: Feature(jsonName = "Chat", description = "Useful tweaks for
             lastMessageBlank = false
         }
 
-        //#if CHEAT
         // https://github.com/jcnlk/quoi/blob/6e74cc3536aa1db91fe4a134254668a96c2ea072/src/main/kotlin/quoi/module/impl/general/chat/impl/AutoDialogue.kt#L4
         register<ChatMessageEvent> {
             if (! autoDialogue.value) return@register
@@ -145,7 +142,6 @@ object ChatFeatures: Feature(jsonName = "Chat", description = "Useful tweaks for
                 else -> return@register
             }
         }
-        //#endif
     }
 
     private fun getHoveredMsg(): String {

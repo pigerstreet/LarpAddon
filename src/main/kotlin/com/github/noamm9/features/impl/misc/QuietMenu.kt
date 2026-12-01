@@ -1,4 +1,4 @@
-﻿package com.github.noamm9.features.impl.misc
+package com.github.noamm9.features.impl.misc
 
 import com.github.noamm9.NoammAddons
 import com.github.noamm9.config.types.ToggleSetting

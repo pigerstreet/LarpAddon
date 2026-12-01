@@ -22,10 +22,8 @@ object DungeonTree: ISelfInit {
     fun clearCache() {
         splitsCache = null
         bloodRushCache = null
-        //#if CHEAT
         classSplitCache.clear()
         roomGraphCache = null
-        //#endif
         fairyRoom = null
         nextRoomAfterFairy = null
         roomBeforeFairy = null
@@ -106,7 +104,6 @@ object DungeonTree: ISelfInit {
         return reversedPath
     }
 
-    //#if CHEAT
     /**
      * fork: the room graph over the map grid. A room the map shows but nobody has been near has no name, so no
      * UniqueRoom; a graph of UniqueRooms lost it, which delayed the splits until the blood path was all named and
@@ -300,7 +297,6 @@ object DungeonTree: ISelfInit {
         // The shared first rooms are outlined with it: every route starts there.
         return out + (stem - entrance)
     }
-    //#endif
 
     private fun getSplits(): Map<UniqueRoom, Set<UniqueRoom>> = splitsCache ?: run {
         val graph = mutableMapOf<UniqueRoom, MutableSet<UniqueRoom>>()

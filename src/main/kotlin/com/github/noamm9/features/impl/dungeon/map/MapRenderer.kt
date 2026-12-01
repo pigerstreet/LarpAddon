@@ -122,11 +122,9 @@ object MapRenderer: HudElement() {
                 color = color.lerp(MapConfig.colorUndiscovered.value, MapConfig.undiscoveredTint.value / 100f)
             }
 
-            //#if CHEAT
             if (MapConfig.dungeonMapCheater.value && MapConfig.highlightMimicRoom.value && tile is RoomTile && tile.uniqueRoom?.hasMimic == true) {
                 color = color.lerp(MapConfig.colorMimic.value, 0.2)
             }
-            //#endif
 
             val xOffset = (x shr 1) * (MapUtils.mapRoomSize + connectorSize)
             val yOffset = (y shr 1) * (MapUtils.mapRoomSize + connectorSize)
@@ -148,14 +146,11 @@ object MapRenderer: HudElement() {
                 drawRoomCheckmark(tile, xOffset, yOffset)
             }
         }
-        //#if CHEAT
         if (! preview) drawClassSplit(connectorSize)
-        //#endif
         // fork: Room Prediction draws over the unopened and unseen tiles, from what this map shows
         MapPrediction.render(this)
     }
 
-    //#if CHEAT
     // fork: outline of the rooms DungeonTree.classSplit gives your class: a 1px edge wherever the next cell is outside it.
     private fun GuiGraphicsExtractor.drawClassSplit(connectorSize: Int) {
         if (! MapConfig.dungeonMapCheater.value || ! MapConfig.classSplitHighlight.value) return
@@ -176,7 +171,6 @@ object MapRenderer: HudElement() {
             if (! inSplit(x + 1, y)) drawRect(px + w - 1, py, 1.0, h, color)
         }
     }
-    //#endif
 
     private fun getPredictedTypes(tile: Tile, index: Int, preview: Boolean): List<RoomType>? {
         if (! MapConfig.predictRooms.value || MapConfig.dungeonMapCheater.value) return null
