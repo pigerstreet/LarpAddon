@@ -14,7 +14,8 @@ object OverlayText {
 
     fun segments(line: String, default: Int = 0xFFFFFFFF.toInt()): List<Pair<String, Int>> {
         // A caller passing a bare RGB int must not produce transparent glyphs.
-        var color = if ((default ushr 24) == 0) default or 0xFF000000.toInt() else default
+        val base = if ((default ushr 24) == 0) default or 0xFF000000.toInt() else default
+        var color = base
         val out = ArrayList<Pair<String, Int>>(4)
         val current = StringBuilder(line.length)
         var i = 0
@@ -24,6 +25,7 @@ object OverlayText {
                 if (current.isNotEmpty()) { out.add(current.toString() to color); current.setLength(0) }
                 val code = line[i + 1].lowercaseChar()
                 if (code == 'x') { i += 2; continue }
+                if (code == 'r') { color = base; i += 2; continue }
                 colors[code]?.let { color = it }
                 i += 2
                 continue

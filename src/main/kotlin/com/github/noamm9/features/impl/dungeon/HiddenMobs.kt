@@ -50,10 +50,11 @@ object HiddenMobs: Feature("Reveals invisible mobs in dungeons.") {
         register<WorldChangeEvent> { revealed.clear() }
     }
 
-    /// fork: stream mode. Turning the feature off must also retire the set it revealed, or a reused entity id could
-    /// make a later stream hide a mob the feature never touched.
+    /// fork: stream mode. Turning the feature off must also put back the mobs it revealed, or they would stay visible
+    /// to a stream with nothing left hiding them; the set never outlives its effect.
     override fun onDisable() {
         super.onDisable()
+        revealed.forEach { it.isInvisible = true }
         revealed.clear()
     }
 

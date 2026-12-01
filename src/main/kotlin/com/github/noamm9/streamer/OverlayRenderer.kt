@@ -23,7 +23,6 @@ object OverlayRenderer {
     private val vertex = Vector4f()
 
     private const val NEAR_W = 0.01f
-    private const val MAX_PX = 20000f
 
     fun paint(g: Graphics2D, width: Int, height: Int, snapshot: OverlaySnapshot?) {
         g.composite = AlphaComposite.Clear
@@ -175,12 +174,14 @@ object OverlayRenderer {
         for ((text, _) in segments) total += metrics.stringWidth(text)
         var x = if (centered) cx - total / 2f else cx
         for ((text, argb) in segments) {
-            if (text.isBlank()) continue
-            g.color = Color(0x99000000.toInt(), true)
-            g.drawString(text, x + 1f, baseline + 1f)
-            g.color = Color(argb, true)
-            g.drawString(text, x, baseline)
-            x += metrics.stringWidth(text)
+            val width = metrics.stringWidth(text)
+            if (text.isNotBlank()) {
+                g.color = Color(0x99000000.toInt(), true)
+                g.drawString(text, x + 1f, baseline + 1f)
+                g.color = Color(argb, true)
+                g.drawString(text, x, baseline)
+            }
+            x += width
         }
     }
 
@@ -191,8 +192,8 @@ object OverlayRenderer {
         fun projectToScreen(snap: OverlaySnapshot, scale: Float) {
             val ndcX = x / w
             val ndcY = y / w
-            sx = ((ndcX * 0.5f + 0.5f) * snap.frameW * scale).coerceIn(-MAX_PX, MAX_PX)
-            sy = ((0.5f - ndcY * 0.5f) * snap.frameH * scale).coerceIn(-MAX_PX, MAX_PX)
+            sx = (ndcX * 0.5f + 0.5f) * snap.frameW * scale
+            sy = (0.5f - ndcY * 0.5f) * snap.frameH * scale
         }
     }
 

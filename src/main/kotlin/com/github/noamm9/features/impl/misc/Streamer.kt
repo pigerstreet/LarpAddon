@@ -24,7 +24,10 @@ object Streamer: Feature(
 ) {
     private val streamKey by KeybindSetting("Stream Mode Key", GLFW.GLFW_KEY_F9)
     private val panicKey by KeybindSetting("Panic Key", GLFW.GLFW_KEY_F10)
-    private val toggleButton by ButtonSetting("Toggle Stream Mode") { StreamerMode.toggle() }
+    private val toggleButton by ButtonSetting("Toggle Stream Mode") {
+        // The mode needs this feature's keys/watchdog/shutdown hook, so it cannot be toggled on while they are gone.
+        if (enabled || StreamerMode.active) StreamerMode.toggle()
+    }
 
     override fun init() {
         register<KeyboardEvent.KeyPressed> {

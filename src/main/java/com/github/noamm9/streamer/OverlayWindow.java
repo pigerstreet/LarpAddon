@@ -88,7 +88,6 @@ public final class OverlayWindow {
         }
         hwnd = 0L;
         if (h != 0L) NativeWin32.destroyWindow(h);
-        NativeWin32.shutdown();
     }
 
     /** True while the paint thread is alive and painting; the tick watchdog turns Stream Mode off when this is false. */
@@ -222,6 +221,8 @@ public final class OverlayWindow {
         } finally {
             if (!completed) started.complete(false);
             running = false;
+            // The GDI objects were created on this thread; release them here, never from stop()'s caller.
+            NativeWin32.shutdown();
         }
     }
 
