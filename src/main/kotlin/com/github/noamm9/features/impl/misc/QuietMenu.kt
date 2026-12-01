@@ -71,7 +71,7 @@ object QuietMenu: ISelfInit {
             entry.feature = feature
 
             if (entry.setting == null) {
-                val mirror = ToggleSetting(entry.label, feature.enabled).section("Strict")
+                val mirror = ToggleSetting(entry.label, feature.enabled).apply { section = "Strict" }
                 mirror.changeListener = { wanted ->
                     if (feature.enabled != wanted) {
                         feature.enabled = wanted
@@ -86,7 +86,7 @@ object QuietMenu: ISelfInit {
             val real = feature.configSettings.find { it.jsonName == entry.setting } as? ToggleSetting ?: continue
             real.visibility = { false }
 
-            val mirror = ToggleSetting(entry.label, real.value).section("Strict")
+            val mirror = ToggleSetting(entry.label, real.value).apply { section = "Strict" }
             mirror.changeListener = { wanted -> if (real.value != wanted) real.value = wanted }
             camera.configSettings.add(mirror)
             entry.mirror = mirror
