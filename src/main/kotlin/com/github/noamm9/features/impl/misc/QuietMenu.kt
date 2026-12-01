@@ -55,7 +55,10 @@ object QuietMenu: ISelfInit {
      * One innocuous master that puts the real settings back on their own pages so they can be edited in game.
      * Leave it off when sharing the screen; the mirrors keep working either way.
      */
-    private val advanced = ToggleSetting("Advanced settings", false).apply { section = "Strict" }
+    // not persisted (random jsonName, like the mirrors): it is a per-session editing aid, and a saved `true` could not
+    // be honoured anyway - the holder does not exist when ConfigManager.load() runs, so it would be silently dropped
+    private val advanced = ToggleSetting("Advanced settings", false)
+        .apply { section = "Strict"; jsonName = "quiet-menu-advanced-" + java.util.UUID.randomUUID() }
     private val hiddenHolders = mutableListOf<ToggleSetting>()
 
     private var applied = false

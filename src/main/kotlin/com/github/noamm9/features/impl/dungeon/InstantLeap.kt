@@ -162,7 +162,7 @@ object InstantLeap {
         if (! NoammAddons.isCheat) {
             val clickSlot = slot.index
             val containerId = screen.menu.containerId
-            val delay = 120L + (0L .. 140L).random()
+            val delay = 80L + (0L .. 80L).random()
             pendingClickAt = System.currentTimeMillis() + delay
             // ThreadUtils.setTimeout runs on Dispatchers.Default: everything below is client-thread state
             ThreadUtils.setTimeout(delay) { mc.execute { clickLater(name, clickSlot, containerId) } }
@@ -174,7 +174,7 @@ object InstantLeap {
         ChatUtils.modMessage("Teleporting to $name.")
     }
 
-    /// fork: the legit jar's click, 120-260 ms after the menu's contents arrived, and the close 2-3 ticks behind it.
+    /// fork: the legit jar's click, 80-160 ms after the menu's contents arrived, and the close 1-2 ticks behind it.
     private fun clickLater(name: String, slotIndex: Int, containerId: Int) {
         pendingClickAt = 0
         val player = mc.player ?: return
@@ -183,7 +183,7 @@ object InstantLeap {
         LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
         mc.gameMode?.handleContainerInput(containerId, slotIndex, 0, ContainerInput.PICKUP, player)
         // only the menu we clicked: closeContainer() closes whatever is open when it runs
-        ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+        ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
             if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
         }
         ChatUtils.modMessage("Teleporting to $name.")

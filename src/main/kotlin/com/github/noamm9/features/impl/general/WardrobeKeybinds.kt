@@ -74,7 +74,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
             if (NoammAddons.isCheat) player.closeContainer()
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
                     if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
                 }
             }
@@ -134,7 +134,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         }
         else {
             val containerId = player.containerMenu.containerId
-            ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+            ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
                 val p = mc.player
                 if (p != null && p.containerMenu.containerId == containerId) p.closeContainer()
                 ThreadUtils.setTimeout(3000) { pendingAutoClose = false }

@@ -692,7 +692,9 @@ and the un-gated settings from their own pages, and mirrors one innocuous toggle
 Refill, Animal Helper, Helper Accept, Helper Call, Show Invisible Mobs, Glass Doors, Glass Pillars, Clear Lava, Smooth
 Keys, Camera Prediction, Box ESP, Full Map, Split Outline, Chest Highlight, Click Through, Auto Draft, Auto Dialogue).
 The real setting stays authoritative: a tick resync overwrites a mirror from its target, so a config load cannot
-leave the two disagreeing. `ui/clickgui/components/CategoryPanel.kt` carries one filter line for the hidden entries.
+leave the two disagreeing. `ui/clickgui/components/CategoryPanel.kt` carries one filter line for the hidden entries. An `Advanced settings` switch in the same group puts every hidden setting (and the eight
+hidden feature entries) back on their own pages for editing, and hides them again when it is switched off; it is not
+persisted, so it always starts off.
 
 Notes for when this conflicts: in `Secrets.kt` keep `closeChest` and its `MainThreadPacketReceivedEvent.Pre` handler
 outside `//#if CHEAT` (the hitboxes stay inside); in `LeapMenu`/`PetMenu` keep the `if (NoammAddons.isCheat)` branch;

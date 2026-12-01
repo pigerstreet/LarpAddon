@@ -80,7 +80,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             if (NoammAddons.isCheat) player.closeContainer()
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
                     if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
                 }
             }
@@ -141,7 +141,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             }
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
                     val p = mc.player
                     if (p != null && p.containerMenu.containerId == containerId) p.closeContainer()
                     ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
