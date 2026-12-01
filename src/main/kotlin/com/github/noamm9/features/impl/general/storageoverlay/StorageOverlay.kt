@@ -266,7 +266,9 @@ object StorageOverlay: Feature("Shows all storage pages in an overlay when openi
             storageMenuData = data
             saveAsync()
         }.onFailure {
-            if (it is NoammAPI.NoammAPIException) loaded = false
+            // fork: only NoammAPIException unlatched `loaded`, so any other odd response (a plain IOException, a
+            // malformed 200) left the overlay empty for the rest of the session with no retry
+            loaded = false
         }
     }
 }

@@ -3,6 +3,7 @@ package com.github.noamm9.utils
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.RenderWorldEvent
 import com.github.noamm9.event.impl.TickEvent
+import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.init.types.ISelfInit
 import java.util.concurrent.*
 
@@ -24,25 +25,32 @@ object Scheduler: ISelfInit {
     override fun init() {
         EventBus.register<TickEvent.Server> {
             currentTicks ++
-            process { task ->
+            process(runActions = true) { task ->
                 task.ticksPassed = currentTicks >= task.targetTicks
             }
         }
 
         EventBus.register<RenderWorldEvent> {
-            process { task ->
+            // fork: the render pass only latches the ms gate. It used to run the action as well, so whenever a frame
+            // beat the next server tick - the usual case at 60+ fps - client-thread work (container clicks,
+            // closeContainer) ran on the render thread, racing the client thread's own menu state
+            process(runActions = false) { task ->
                 task.msPassed = System.currentTimeMillis() >= task.targetMs
             }
         }
+
+        // fork: a task from the previous world can capture a menu or an entity that no longer exists; nothing
+        // re-checked it, so it ran against whatever was open after the world change
+        EventBus.register<WorldChangeEvent> { tasks.clear() }
     }
 
-    private inline fun process(updateState: (Task) -> Unit) {
+    private inline fun process(runActions: Boolean, updateState: (Task) -> Unit) {
         if (tasks.isEmpty()) return
 
         for (task in tasks) {
             updateState(task)
 
-            if (task.msPassed && task.ticksPassed && ! task.executed) {
+            if (runActions && task.msPassed && task.ticksPassed && ! task.executed) {
                 synchronized(task) {
                     if (! task.executed) {
                         task.executed = true

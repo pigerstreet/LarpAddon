@@ -458,6 +458,9 @@ object SimonSays: Feature("Simon Says Solver") {
 
     /** fork: the usual use-key click; with an entity in the way the use key would hit them, so the click goes to the button behind. */
     private fun startClick(n: Int) {
+        // fork: the chain can be armed ~13 s ahead at the slider maxima, and it re-checked nothing - a wipe, a death or
+        // a phase change inside that window left it firing a right click in the hub or the next attempt
+        if (LocationUtils.F7Phase != 3 || mc.gui.screen() != null) return
         clicksFired ++
         dbg("click $n fired ${(System.nanoTime() - lineAt) / 1_000_000}ms after the line, hit=${mc.hitResult?.type} aim=${PlayerUtils.getSelectionBlock()} ping=${ServerUtils.averagePing}")
         if (mc.hitResult?.type != HitResult.Type.ENTITY) return PlayerUtils.rightClick()

@@ -64,7 +64,9 @@ class MultiCheckboxWidget(config: MultiCheckboxSetting): Widget<MutableMap<Strin
         if (expanded) {
             var currentOy = y + 20
             value.keys.toList().forEach { optionKey ->
-                if (mouseX >= x && mouseX <= x + width && mouseY >= currentOy && mouseY <= currentOy + 16) {
+                // fork: the rows are drawn inside the animated `height`, but hit-testing used the final size, so during
+                // the open animation invisible rows stole clicks from the settings below
+                if (mouseX >= x && mouseX <= x + width && mouseY >= currentOy && mouseY <= currentOy + 16 && mouseY <= y + height) {
                     if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                         value[optionKey] = ! (value[optionKey] ?: false)
                         Style.playClickSound(if (value[optionKey] == true) 1.1f else 0.9f)

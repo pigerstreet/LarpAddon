@@ -124,7 +124,9 @@ object MaskTimers: Feature("Mask Cooldown Timers, Invulnerability Timers, and mo
                 if (cd <= 0 && ! example && ! alwaysShow.value) return@forEach
 
                 val text = if (maskTimerStyle.value == 0) {
-                    val time = if (example) mask.cooldownTicks / 40f else cd / 20f
+                    // fork: cooldownTicks is ticks, so the editor preview divides by 20 like the live path - it was /40
+                    // and showed half the timer the game would show
+                    val time = if (example) mask.cooldownTicks / 20f else cd / 20f
                     if (time > 0) "${mask.color}${mask.displayName} ${mask.suffix}: &a${time.toFixed(1)}"
                     else "${mask.color}${mask.displayName} ${mask.suffix}: &aREADY"
                 }

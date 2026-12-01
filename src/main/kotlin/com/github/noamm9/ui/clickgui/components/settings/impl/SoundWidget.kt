@@ -135,7 +135,9 @@ class SoundWidget(config: SoundSetting): Widget<SoundEvent>(config) {
             val event = MouseButtonEvent(mouseX, mouseY, MouseButtonInfo(button, 0))
             if (searchHandler.mouseClicked(mouseX.toFloat(), mouseY.toFloat(), event)) return true
 
-            val listY = y + 20 + searchHeight
+            // fork: the draw path anchors the list at contentY + 2 (y + 22), the click path at y + 20 - 2 px of drift
+            // meant a click near a row's edge selected the row below it
+            val listY = y + 22 + searchHeight
             if (mouseX >= x && mouseX <= x + width && mouseY >= listY && mouseY <= listY + listMaxHeight) {
                 val relativeY = (mouseY - listY) + scrollOffset
                 val index = (relativeY / entryHeight).toInt()

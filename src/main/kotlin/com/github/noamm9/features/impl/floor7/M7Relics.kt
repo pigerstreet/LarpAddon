@@ -44,6 +44,8 @@ object M7Relics: Feature(name = "M7 Relics", description = "A bunch of M7 Relics
     private val relicPlaceTriggerbot by ToggleSetting("Relic Place Triggerbot").withDescription("Automatically selects hotbar slot 9 and places your relic when you're aiming at its cauldron or the anvil below it within 4.5 blocks.")
     private val anvil by ToggleSetting("Full Block Anvil").withDescription("Makes the hitbox of the Anvil block be as big as a regular block.").jsonName("Anvil")
     private var lastRelicClick = 0L
+    /// fork: the relic the camera has already been turned to; see the container-slot handler in [init]
+    private var lastLookedRelic: WitherRelic? = null
     //#endif
 
     private val relicPickUpRegex = Regex("^(\\w{3,16}) picked the Corrupted (\\w{3,6}) Relic!$")
@@ -191,10 +193,19 @@ object M7Relics: Feature(name = "M7 Relics", description = "A bunch of M7 Relics
         register<MainThreadPacketReceivedEvent.Post> {
             if (! relicLook.value || F7Phase != 5) return@register
             if (event.packet !is ClientboundContainerSetSlotPacket) return@register
-            val item = PlayerUtils.getHotbarSlot(8)?.hoverName ?: return@register
-            val relic = WitherRelic.fromName(item.unformattedText) ?: return@register
-            if (relic == WitherRelic.RED || relic == WitherRelic.ORANGE) scope.launch {
-                PlayerUtils.rotateSmoothly(relic.cauldronPos.center(), relicLookTime.value)
+            val item = PlayerUtils.getHotbarSlot(8)?.hoverName
+            val relic = item?.let { WitherRelic.fromName(it.unformattedText) }
+            if (relic == null) {
+                lastLookedRelic = null
+                return@register
+            }
+            if (relic == WitherRelic.RED || relic == WitherRelic.ORANGE) {
+                // fork: every container slot packet re-aimed the camera at the cauldron - including while walking away
+                // and with a GUI open, and several overlapping rotations stuttered. Look once per relic instead.
+                if (relic != lastLookedRelic) {
+                    lastLookedRelic = relic
+                    scope.launch { PlayerUtils.rotateSmoothly(relic.cauldronPos.center(), relicLookTime.value) }
+                }
             }
         }
         //#endif

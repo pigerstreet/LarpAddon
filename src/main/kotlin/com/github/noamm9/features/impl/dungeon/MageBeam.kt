@@ -67,7 +67,13 @@ object MageBeam: Feature("Renders a fully custom, animated beam whenever a mage 
     }
 
     private class Beam(point: Vec3, var updateTick: Long) {
-        val points = mutableListOf(point)
+        // fork: appended on the client thread, read by the render loop. An ArrayList publishes its size before the
+        // element, so the render thread could see size = n with slot n-1 still null and last() returned null. A
+        // copy-on-append publishes a whole immutable list instead.
+        @Volatile var points: List<Vec3> = listOf(point)
+            private set
+
+        fun add(point: Vec3) { points = points + point }
 
         val anim by lazy { Animation(duration.value * 50L, 1f) }
         val min get() = points.first()
@@ -89,7 +95,7 @@ object MageBeam: Feature("Renders a fully custom, animated beam whenever a mage 
                 if (beams.any { point in it.points }) return // hypixel sends the same beam twise, thx hypixel
 
                 if (beam != null && tick - beam.updateTick <= 1 && beam.inLine(point)) {
-                    beam.points.add(point)
+                    beam.add(point)
                     beam.updateTick = tick
                 }
                 else {

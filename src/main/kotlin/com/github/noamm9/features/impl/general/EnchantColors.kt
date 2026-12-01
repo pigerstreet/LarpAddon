@@ -36,7 +36,7 @@ object EnchantColors: Feature("Changes the color of enchantments in items' lore.
     private val ENCHANTMENT_PATTERN = Pattern.compile("(?<enchant>[A-Za-z][A-Za-z '\\-]+?) (?<level>[IVXLCDM]+|\\d+)(?=,\\s*|\\)|$| [\\d,]+$)")
 
     private val enchantments by lazy {
-        DataDownloader.loadJson<Map<String, Map<String, Map<String, Any>>>>("enchants.json").flatMap { (type, enchantList) ->
+        (DataDownloader.loadJson<Map<String, Map<String, Map<String, Any>>>>("enchants.json") ?: emptyMap()).flatMap { (type, enchantList) ->
             enchantList.map { (key, enchant) ->
                 key to Enchantment(
                     type,

@@ -73,6 +73,7 @@ object ScoreCalculator: Feature("Shows the score of the dungeon run.") {
         val floorName = LocationUtils.dungeonFloor ?: "?"
 
         ChatUtils.modMessage("&e${m.score}&a score reached in &6$timeStr &f|| $floorColor$floorName.")
-        repeat(2) { SoundUtils.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 0f) }
+        // fork: pitch 0 is an OpenAL pitch of ~0 - the 270/300 milestone was silent. 1f is the note it meant to play
+        repeat(2) { SoundUtils.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 1f) }
     }
 }

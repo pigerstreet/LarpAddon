@@ -184,6 +184,11 @@ class MapPredictor(private val view: MapView) {
         entries = ents.toIntArray()
         entries.forEachIndexed { i, t -> entryIndex[t] = i }
 
+        // fork: unknown tiles but no known door into any of them (a run just started, before the map draws a stub).
+        // tryOne's door tree starts from `entries` and read order[-1] on that empty list, so the first batches threw,
+        // runCatching swallowed the batch and the earliest prediction window was lost. engineerClient refuses the map.
+        if (entries.isEmpty() && unknown.isNotEmpty()) bad = true
+
         var entId = -1
         for (i in view.kinds.indices) {
             val c = clsOf(view.kinds[i], view.shapes[i])
@@ -315,7 +320,10 @@ class MapPredictor(private val view: MapView) {
 
     /** Draws samples until [samples] more are kept or [maxTries] have been tried; falls back a level when a level keeps nothing. */
     fun run(samples: Int, maxTries: Int, rnd: Random): Int {
-        if (bad || unknown.isEmpty()) return 0
+        // fork: a refused map must report itself exhausted. It used to return 0 with level still 0 and accepted still 0,
+        // which never satisfied MapPrediction's `kept == 0 && (accepted > 0 || level > 2)` break - the worker spun on
+        // no-op calls (a pegged core) and drew no prediction for the rest of the run. engineerClient sets level 3 here.
+        if (bad || unknown.isEmpty()) { level = 3; return 0 }
         var kept = 0; var tries = 0
         while (kept < samples && tries < maxTries && level <= 2) {
             tries++; levelTries++

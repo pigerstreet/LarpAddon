@@ -62,7 +62,9 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
     internal val instantOpen by ToggleSetting("Instant Open", true).withDescription("The leap menu opens the moment you right-click a leap, drawn from what's already known of your party, and can be clicked straight away; the leap you pick is clicked in the real menu the instant it arrives. Off: the menu opens when Hypixel sends it.").showIf { customLeapMenu.value }
 
     private val mapLeap by ToggleSetting("Map Leap", false).withDescription("Click a teammate on the dungeon map to leap to them.").showIf { customLeapMenu.value && DungeonMap.enabled && MapConfig.mapEnabled.value }
-    private val wheelLeap by ToggleSetting("Wheel Leap", false).withDescription("Shows all five players, yourself included, on a wheel, so everyone keeps their slot when you change class (upstream 4d3cbf6e). Map Leap takes priority when it is on.").showIf { customLeapMenu.value && ! mapLeap.value }
+    /// fork: the wheel page must be reachable whenever Map Leap is not *actually* active - the old predicate read the
+    /// raw setting, so turning the Dungeon Map (or Map Enabled) off left the menu on the wheel path with its toggle hidden
+    private val wheelLeap by ToggleSetting("Wheel Leap", false).withDescription("Shows all five players, yourself included, on a wheel, so everyone keeps their slot when you change class (upstream 4d3cbf6e). Map Leap takes priority when it is on.").showIf { customLeapMenu.value && ! (mapLeap.value && DungeonMap.enabled && MapConfig.mapEnabled.value) }
     private val mapLeapAfterBlood by ToggleSetting("After Blood Only", false).withDescription("Use the regular leap menu until the Blood opens, then switch to Map Leap.").showIf { customLeapMenu.value && mapLeap.value }
     val mapLeapScale by SliderSetting("Map Leap Scale", 1.5f, 0.5f, 3f, 0.1f).showIf { customLeapMenu.value && mapLeap.value }.section("Map")
 

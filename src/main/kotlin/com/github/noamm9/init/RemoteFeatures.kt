@@ -8,7 +8,7 @@ import com.google.gson.JsonObject
 object RemoteFeatures {
     private const val VERSION = 1
 
-    private val config = runCatching { DataDownloader.loadJson<JsonObject>("features.json") }.onFailure {
+    private val config = runCatching { DataDownloader.loadJson<JsonObject>("features.json") ?: JsonObject() }.onFailure {
         NoammAddons.logger.error("Failed to load remote features", it)
     }.getOrDefault(JsonObject()).also {
         val version = it["version"]?.asInt ?: 0

@@ -121,15 +121,22 @@ object PvpBlink: Feature("Desyncs your connection to eat knockback or spoof posi
     }
 
     private fun stopBlink() {
-        if (! isBlinking) return
-        isBlinking = false
+        // fork: the netty-thread interact path and the client tick can both get here; without claiming the stop both
+        // drained sentQueue at once (arbitrary packet order, isFlushing cleared mid-drain)
+        synchronized(this) {
+            if (! isBlinking) return
+            isBlinking = false
 
-        isFlushing = true
-        while (sentQueue.isNotEmpty()) {
-            val p = sentQueue.poll() ?: continue
-            mc.connection?.send(p)
+            isFlushing = true
+            try {
+                while (sentQueue.isNotEmpty()) {
+                    val p = sentQueue.poll() ?: continue
+                    mc.connection?.send(p)
+                }
+            } finally {
+                isFlushing = false
+            }
         }
-        isFlushing = false
     }
 
     override fun onDisable() {

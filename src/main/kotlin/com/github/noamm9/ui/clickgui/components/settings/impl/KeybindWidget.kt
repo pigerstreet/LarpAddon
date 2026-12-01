@@ -34,6 +34,12 @@ class KeybindWidget(config: KeybindSetting): Widget<Int>(config) {
         val isInside = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height
 
         if (listening) {
+            // fork: `isInside` was computed but ignored, so a click on any other row rebound the keybind to that mouse
+            // button and swallowed the click the user aimed at the row below
+            if (! isInside) {
+                listening = false
+                return false
+            }
             this.value = button
             cfg.isMouse = true
             cfg.scanCode = 0

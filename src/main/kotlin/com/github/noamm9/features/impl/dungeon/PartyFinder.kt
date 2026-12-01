@@ -556,7 +556,8 @@ object PartyFinder: Feature(), ICommandProvider {
             val pbReq = formatTime(maxSeconds * 1000)
             val pb = dungeonType.fastestTimeSPlus["$floor"]
             if (pb == null) add("PB(No S+/$pbReq)")
-            else if (pb / 1000 > maxSeconds) {
+            // fork: compare in milliseconds. `pb / 1000` truncated, so a PB up to 999 ms over the limit passed the check
+            else if (pb > maxSeconds * 1000L) {
                 add("PB(${formatTime(pb)}/$pbReq)")
             }
 

@@ -60,9 +60,12 @@ object TermAutoClicker: Feature(name = "Term AC", description = "Automatically u
 
         val roll = random.nextDouble()
         if (roll < 0.01) finalDelay += random.nextInt(100, 250)
-        else if (roll < 0.03) finalDelay = random.nextInt(5, 15).toLong()
+        // fork: this branch produced 5-14 ms intervals - 71-200 CPS for one click, which is neither what the CPS slider
+        // says nor what a server-side click check wants to see. A jitter gap, not a burst.
+        else if (roll < 0.03) finalDelay = (baseDelay * 0.6).toLong()
 
-        return now + finalDelay
+        // fork: the bounds the slider promises. The negative Gaussian tail alone took 10 CPS to ~60 ms.
+        return now + finalDelay.coerceIn((baseDelay * 0.6).toLong().coerceAtLeast(1L), (baseDelay * 1.6).toLong())
     }
 }
 //#endif

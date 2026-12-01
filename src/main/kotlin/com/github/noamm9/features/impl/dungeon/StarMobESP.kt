@@ -75,7 +75,7 @@ object StarMobESP: Feature(
 
     // huge thanks to predever (owner of clear.predever.com dungeon sim) for all the spawn locations
     private val mobSpawns by lazy {
-        runCatching { DataDownloader.loadJson<Map<String, List<PackData>>>("mobSpawns.jsonc") }.onFailure {
+        runCatching { DataDownloader.loadJson<Map<String, List<PackData>>>("mobSpawns.jsonc") ?: emptyMap() }.onFailure {
             logger.error("Failed to load mob spawns", it)
         }.getOrDefault(emptyMap())
     }
@@ -167,7 +167,12 @@ object StarMobESP: Feature(
             }
 
             for (id in starMobs) level.getEntity(id)?.let { draw(it, starColor(it)) }
-            if (espBats.value || espFels.value) for (entity in level.entitiesForRendering()) getColor(entity)?.let { draw(entity, it) }
+            // fork: a starred fel is in starMobs and matches getColor too, so it was drawn twice - with Box Style
+            // "Fill" the 60-alpha fill blended twice and came out denser than every other box
+            if (espBats.value || espFels.value) for (entity in level.entitiesForRendering()) {
+                if (entity.id in starMobs) continue
+                getColor(entity)?.let { draw(entity, it) }
+            }
         }
     }
 

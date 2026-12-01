@@ -12,7 +12,7 @@ import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.monster.Giant
 
 object HiddenMobs: Feature("Reveals invisible mobs in dungeons.") {
-    private val watcherMobs by lazy { DataDownloader.loadJson<List<String>>("watcherMobsNames.json") }
+    private val watcherMobs by lazy { DataDownloader.loadJson<List<String>>("watcherMobsNames.json") ?: emptyList() }
 
     private val showFels by ToggleSetting("Show Fels", true)
     private val showSa by ToggleSetting("Show Shadow Assassins", true)

@@ -52,7 +52,10 @@ object ModHider: Feature("stops the exploit that allows servers to send a transl
         }
 
         language.has(key)
-    }.getOrDefault(true)
+        // fork: false, not true. `true` means "translate", and the only thing that throws here is building the SERVER's
+        // language - so failing open translated the mod's own keys with the client language, which is exactly the text
+        // this feature exists to keep away from the server's anvil/sign probe
+    }.getOrDefault(false)
 
     private fun createServerLanguage(): Language {
         val allPackResources = mc.resourceManager.listPacks().toList()

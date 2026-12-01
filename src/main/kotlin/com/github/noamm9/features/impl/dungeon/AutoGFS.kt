@@ -36,6 +36,8 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
     private val sackEmptyMessage = Regex("^You have no (.+) in your Sacks!$")
     private val emptySacks = mutableSetOf<String>()
     private var refillCursor = 0
+    /** when the shared sack listener may be unregistered; see [gfs] */
+    @Volatile private var sackListenerExpiry = 0L
 
     override fun init() {
         register<WorldChangeEvent> {
@@ -44,7 +46,11 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
             requestedAt.clear()
         }
 
-        ThreadUtils.loop({ delay.value * 1000 }) { if (! onlyAtStart.value) refill() }
+        ThreadUtils.loop({ delay.value * 1000 }) {
+            // fork: ThreadUtils.loop runs on Dispatchers.Default, and refill() walks the player's inventory (and can
+            // send a command) - it has to hop to the client thread like the run-start path below does
+            if (! onlyAtStart.value) mc.execute { refill() }
+        }
         /// fork: posted from DungeonListener's coroutine once Mort's map line arrives and classes are known,
         /// so the refill hops to the client thread before it reads the inventory.
         register<DungeonEvent.RunStartedEvent> { if (onlyAtStart.value) mc.execute { refill(atStart = true) } }
@@ -124,7 +130,11 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
     private fun gfs(id: String, count: Int) {
         requestedAt[id] = System.nanoTime()
         ChatUtils.sendCommand("gfs $id $count", 3000)
-        ThreadUtils.setTimeout(5000) { chatListener.unregister() }
+        // fork: one shared listener, but a timer per request. The command queue holds each command ~3 s, so a
+        // request made 2 s after another has its reply at ~5 s while the first request's timer unregisters the
+        // listener at 5 s - that sack never learned it was empty and was re-requested every 20 s for the run
+        sackListenerExpiry = System.nanoTime() + 5_000_000_000L
+        ThreadUtils.setTimeout(5000) { if (System.nanoTime() >= sackListenerExpiry) chatListener.unregister() }
         chatListener.register()
     }
 

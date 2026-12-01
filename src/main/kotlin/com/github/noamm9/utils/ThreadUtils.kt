@@ -82,9 +82,16 @@ object ThreadUtils: ISelfInit {
         fun tick() {
             val currentTick = tickCounter.incrementAndGet()
             while (true) {
-                val next = queue.peek() ?: return
-                if (next.executeAtTick > currentTick) return
-                queue.poll()?.run { safeRun(action) }
+                if (queue.peek()?.executeAtTick?.let { it > currentTick } != false) return
+                // fork: one consumer is the norm, but a debug-flagged test tick posts TickEvent.Server from the pool,
+                // and then two threads can be here at once: between peek() and poll() the other thread may take the
+                // head, so poll() hands back a later task and the old code ran it without ever comparing its tick
+                val taken = queue.poll() ?: continue
+                if (taken.executeAtTick > currentTick) {
+                    queue.add(taken)
+                    return
+                }
+                safeRun(taken.action)
             }
         }
     }

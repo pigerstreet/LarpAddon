@@ -146,12 +146,15 @@ object ConfigManager: ISelfInit {
     private fun read(root: JsonObject) {
         root.getAsJsonArray("config").map { it.asJsonObject }.forEach { featureElement ->
             val feature = FeatureManager.getFeatureByName(featureElement.get("name")?.asString ?: return@forEach) ?: return@forEach
-            if (featureElement.get("enabled")?.asBoolean != feature.enabled) feature.toggle()
+            // fork: the settings are applied BEFORE the feature is toggled. `onEnable` builds state from its settings
+            // (IHateDoors builds its glass map) and the change listeners stay silent until isLoaded, so toggling first
+            // meant a feature was enabled against constructor defaults and only self-healed on a later world change
             featureElement.getAsJsonObject("configSettings").entrySet().forEach { (name, value) ->
                 // fork: one unreadable value (old shape, hand edit) threw out of load and crashed every launch; keep its default
                 runCatching { (feature.getSettingByName(name) as? Savable)?.read(value) }
                     .onFailure { NoammAddons.logger.warn("[ConfigManager] bad value for ${feature.name}.$name, skipped it", it) }
             }
+            if (featureElement.get("enabled")?.asBoolean != feature.enabled) feature.toggle()
         }
 
         val savedHuds = mutableSetOf<String>()

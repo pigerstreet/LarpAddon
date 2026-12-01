@@ -104,10 +104,11 @@ object Secrets: Feature(), IFeatureWindow {
         }
 
         register<DungeonEvent.SecretEvent> {
-            if (secretSound.value) {
-                if (event.type == SecretType.ITEM && System.currentTimeMillis() - lastPlayed < 2000) return@register
+            // fork: the 2 s guard exists only to stop a chest and the item inside it playing the sound twice. It used
+            // to `return@register`, which also skipped the independent "highlight clicked secret" block below, so the
+            // item of every chest+item pair got no highlight
+            if (secretSound.value && ! (event.type == SecretType.ITEM && System.currentTimeMillis() - lastPlayed < 2000) && ! clicked.containsKey(event.pos)) {
                 if (event.type == SecretType.CHEST) lastPlayed = System.currentTimeMillis()
-                if (clicked.containsKey(event.pos)) return@register
                 playSound()
             }
 

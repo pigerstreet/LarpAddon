@@ -23,7 +23,7 @@ object QuizSolver: PuzzleSolver {
     private data class TriviaAnswer(var blockPos: BlockPos, var isCorrect: Boolean)
 
     private val quizSolutions by lazy {
-        DataDownloader.loadJson<Map<String, List<String>>>("quizSolutions.json")
+        DataDownloader.loadJson<Map<String, List<String>>>("quizSolutions.json") ?: emptyMap()
     }
 
     private val triviaOptions = List(3) { TriviaAnswer(BlockPos.ZERO, false) }

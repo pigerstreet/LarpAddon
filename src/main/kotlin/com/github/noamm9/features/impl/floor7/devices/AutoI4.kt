@@ -74,7 +74,9 @@ object AutoI4: Feature("Fully Automated I4") {
                 tickTimer.set(0)
             }
             else if (msg.contains("completed a device!")) {
-                if (! (tickTimer.get() >= 0 && I4Helper.isOnDev() && leapSetting.value)) return@register
+                // fork: this used to require Auto Leap. The delayed swaps below bail while off the plate, so with Auto
+                // Leap off there was NO completion mask swap at all - onComplete() is the path that covers it
+                if (! (tickTimer.get() >= 0 && I4Helper.isOnDev())) return@register
                 if (I4Helper.DEVICE_DONE_REGEX.find(msg)?.groupValues?.get(1) != mc.user.name) return@register
                 onComplete()
             }
@@ -150,7 +152,10 @@ object AutoI4: Feature("Fully Automated I4") {
             if (! LocationUtils.inBoss || LocationUtils.dungeonFloorNumber != 7) return@register
             if (! I4Helper.isOnDev()) {
                 val timer = tickTimer.get()
-                reset()
+                // fork: a full reset() here was wrong. This runs for EVERY block change in the world while off the
+                // plate, and it cleared the once-per-run guards - a jump on the plate re-armed maskSwapped, so the
+                // completion swap ran a second time and toggled the owner's mask back off for the rest of P3
+                resetTransient()
                 tickTimer.set(timer)
                 return@register
             }
@@ -337,6 +342,16 @@ object AutoI4: Feature("Fully Automated I4") {
         hasChangedMask = true
         ChatUtils.debug("i4", "changeMaskAction")
         queue(priority, true, PlayerUtils::changeMaskAction)
+    }
+
+    /// fork: what a brief step off the plate may clear. The once-per-run guards ([maskSwapped], [hasRodSwapped],
+    /// [hasLeaped], [hasChangedMask], [hasAlerted]) deliberately survive it - see the BlockChangeEvent handler.
+    private fun resetTransient() {
+        doneCoords.clear()
+        activeEmerald.set(null)
+        lastAttemptTime.set(0)
+        watchdogJob?.cancel()
+        watchdogJob = null
     }
 
     fun reset() {

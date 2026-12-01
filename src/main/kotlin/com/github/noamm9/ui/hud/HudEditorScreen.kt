@@ -306,7 +306,13 @@ class HudEditorScreen: Screen(Component.literal("HudEditor")) {
         val my = (mouseY / Resolution.scale).toFloat()
 
         val hovered = hudAt(mx, my)
-        val targets = if (hovered == null || hovered in selected) selected.toList() else listOf(hovered)
+        // fork: with anything selected the wheel resized the selection wherever the pointer was - over empty canvas,
+        // the toolbar, or another element - and the grid-size shortcut below could never run. Resize only over a HUD.
+        val targets = when {
+            hovered == null -> emptyList()
+            hovered in selected -> selected.toList()
+            else -> listOf(hovered)
+        }
 
         if (targets.isNotEmpty()) {
             targets.forEach { it.scale = (((it.scale + vertical * 0.1) * 10).roundToInt() / 10f).coerceIn(MIN_SCALE, MAX_SCALE) }

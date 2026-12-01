@@ -61,8 +61,10 @@ object DebuffHelper: Feature(description = "Automatically pulls and fires bows b
             if (event.packet !is ClientboundBlockChangedAckPacket) return@register
             if (event.packet.sequence != lastSequence) return@register
 
-            isCharging = true
+            // fork: the reset must be published before the flag, or the client-thread reader can see isCharging with the
+            // previous charge's tick count and fire on the same tick the charge started
             ticksHeld = 0
+            isCharging = true
         }
 
         register<TickEvent.Server> {

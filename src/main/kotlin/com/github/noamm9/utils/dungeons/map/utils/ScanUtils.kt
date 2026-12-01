@@ -25,7 +25,7 @@ import java.util.*
 import kotlin.math.round
 
 object ScanUtils: ISelfInit, ICommandProvider, Shortcuts {
-    private val roomList = DataDownloader.loadJson<List<RoomData>>("rooms-modern.json")
+    private val roomList = DataDownloader.loadJson<List<RoomData>>("rooms-modern.json") ?: emptyList()
     private val roomsByCore = roomList.flatMap { room -> room.cores.map { it to room } }.toMap()
     private val roomsByName = roomList.associateBy(RoomData::name)
     private val coreTokenCache = IdentityHashMap<Block, Int>()

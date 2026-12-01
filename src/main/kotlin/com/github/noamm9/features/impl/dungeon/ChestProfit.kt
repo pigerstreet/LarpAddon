@@ -41,7 +41,7 @@ object ChestProfit: Feature("Dungeon Chest Profit Calculator") {
     private val hideRedChests by ToggleSetting("Hide Opened Chests", true)
     private val croesusKismetDisplay by ToggleSetting("Mark Rerolled Chests", true).jsonName("Highlight Rerolled Chests")
 
-    private val blackList by lazy { DataDownloader.loadJson<List<String>>("blacklistDrops.json") }
+    private val blackList by lazy { DataDownloader.loadJson<List<String>>("blacklistDrops.json") ?: emptyList() }
 
     private val essenceRegex = Regex("§d(?<type>\\w+) Essence §8x(?<count>\\d+)")
     private val croesusChestRegex = Regex("^(Master )?Catacombs - Flo(or (IV|V?I{0,3}))?$")

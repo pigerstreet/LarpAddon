@@ -93,7 +93,8 @@ class ColorCodeWidget(config: ColorCodeSetting): Widget<ChatFormatting>(config) 
                 val cx = gridX + col * cellW
                 val cy = gridY + row * (cellH + 2f)
 
-                if (mouseX >= cx && mouseX <= cx + cellW - 2f && mouseY >= cy && mouseY <= cy + cellH) {
+                // fork: same animated-height rule as MultiCheckboxWidget - a swatch still clipped away could take the click
+                if (mouseX >= cx && mouseX <= cx + cellW - 2f && mouseY >= cy && mouseY <= cy + cellH && mouseY <= y + height) {
                     value = format
                     Style.playClickSound(1f)
                     expanded = false

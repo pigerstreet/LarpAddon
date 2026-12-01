@@ -27,8 +27,10 @@ data class DungeonStats(
     /// fork: whether [magicalPower] is known: the bag's data (inventory API on), or a source that reported it.
     val hasMagicalPower: Boolean get() = reportedMagicalPower != null || talismanBagData.isNotBlank()
     val cataLevel by lazy { ApiUtils.getCatacombsLevel(dungeons.catacombsExperience) }
-    val classAverage by lazy { dungeons.playerClasses.values.map(ApiUtils::getCatacombsLevel).average() }
-    val secretAverage by lazy { dungeons.secrets.toDouble() / dungeons.totalRuns.toDouble() }
+    // fork: both of these printed "NaN" in chat/tooltips when the fallback source had no class data or no runs
+    // (0/0), i.e. exactly when the mod's own API was down and the fallback was in use
+    val classAverage by lazy { if (dungeons.playerClasses.isEmpty()) 0.0 else dungeons.playerClasses.values.map(ApiUtils::getCatacombsLevel).average() }
+    val secretAverage by lazy { if (dungeons.totalRuns <= 0) 0.0 else dungeons.secrets.toDouble() / dungeons.totalRuns.toDouble() }
 
     @Serializable
     data class DungeonData(

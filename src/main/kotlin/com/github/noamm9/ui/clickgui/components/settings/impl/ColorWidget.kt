@@ -244,9 +244,11 @@ class ColorWidget(config: ColorSetting): Widget<Color>(config) {
             val svX = currentX
             val svW = (x + width - 10f) - svX
 
-            draggingAlpha = cfg.withAlpha && mouseX >= aX && mouseX <= aX + 10 && mouseY >= py && mouseY <= py + ps
-            draggingHue = mouseX >= hX && mouseX <= hX + 10 && mouseY >= py && mouseY <= py + ps
-            draggingSV = mouseX >= svX && mouseX <= svX + svW && mouseY >= py && mouseY <= py + ps
+            // fork: same animated-height rule as the other expandable widgets
+            val pickerVisible = mouseY <= y + height
+            draggingAlpha = pickerVisible && cfg.withAlpha && mouseX >= aX && mouseX <= aX + 10 && mouseY >= py && mouseY <= py + ps
+            draggingHue = pickerVisible && mouseX >= hX && mouseX <= hX + 10 && mouseY >= py && mouseY <= py + ps
+            draggingSV = pickerVisible && mouseX >= svX && mouseX <= svX + svW && mouseY >= py && mouseY <= py + ps
             if (draggingAlpha || draggingHue || draggingSV) {
                 clearFocus()
                 return true

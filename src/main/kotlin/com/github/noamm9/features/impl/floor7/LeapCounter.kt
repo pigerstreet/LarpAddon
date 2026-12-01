@@ -108,7 +108,10 @@ object LeapCounter: Feature("Shows how many players have leaped to you") {
 
         val maxCount get() = min(DungeonListener.dungeonTeammatesNoSelf.size, _maxCount)
         private val leapedIds = mutableSetOf<Int>()
-        var completed = false
+        @Volatile var completed = false
+        /// fork: bumped by reset(); the 1 s completion timer checks it so a timer from the previous run cannot mark
+        /// this run's region completed
+        @Volatile var generation = 0
         val count get() = leapedIds.size
 
         fun updateCounter(id: Int, x: Double, y: Double, z: Double) {
@@ -121,8 +124,14 @@ object LeapCounter: Feature("Shows how many players have leaped to you") {
                 completeSound.invoke()
             }
 
-            if (leapedIds.size >= maxCount) ThreadUtils.setTimeout(1000) {
-                completed = true
+            if (leapedIds.size >= maxCount) {
+                // fork: the timer runs on Dispatchers.Default and can fire after a new run has already reset this
+                // region - it used to mark the NEW run's region completed, so the counter under-counted by one for the
+                // rest of the dungeon. reset() bumps the generation.
+                val gen = generation
+                ThreadUtils.setTimeout(1000) {
+                    if (gen == generation) completed = true
+                }
             }
         }
 
@@ -130,6 +139,7 @@ object LeapCounter: Feature("Shows how many players have leaped to you") {
             fun reset() = entries.forEach {
                 it.leapedIds.clear()
                 it.completed = false
+                it.generation ++
             }
         }
     }

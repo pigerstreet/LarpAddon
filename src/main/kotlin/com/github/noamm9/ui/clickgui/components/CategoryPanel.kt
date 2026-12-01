@@ -55,8 +55,10 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
 
     fun render(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         if (dragging) {
-            x = mouseX - dragX
-            y = mouseY - dragY
+            // fork: unclamped, a panel could be dragged off-screen - header included - and its features were
+            // unreachable until the ClickGui was closed and reopened
+            x = (mouseX - dragX).coerceIn(0, (com.github.noamm9.ui.utils.Resolution.width.toInt() - WIDTH).coerceAtLeast(0))
+            y = (mouseY - dragY).coerceIn(0, (com.github.noamm9.ui.utils.Resolution.height.toInt() - HEADER_HEIGHT).coerceAtLeast(0))
         }
 
         val filteredFeatures = getSorting()
@@ -131,8 +133,11 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
         val filteredFeatures = getSorting()
         val totalContentHeight = filteredFeatures.size * BUTTON_HEIGHT
         val visibleHeight = totalContentHeight.coerceAtMost(MAX_DISPLAY_HEIGHT)
+        // fork: a collapsed panel still claimed its whole body as a click target, so it swallowed clicks meant for
+        // whatever was underneath. Claim only the extent it actually draws.
+        val drawnHeight = if (collapsed) 0 else (visibleHeight * openAnim.value).toInt()
 
-        return mx >= x && mx <= x + WIDTH && my >= y && my <= y + HEADER_HEIGHT + visibleHeight
+        return mx >= x && mx <= x + WIDTH && my >= y && my <= y + HEADER_HEIGHT + drawnHeight
     }
 
     fun isMouseOverHeader(mx: Double, my: Double): Boolean {

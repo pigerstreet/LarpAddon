@@ -58,6 +58,9 @@ class SliderWidget<T: Number>(config: SliderSetting<T>): Widget<T>(config) {
     }
 
     override fun clearFocus() {
+        // fork: a value typed and then clicked away was discarded - the widget only committed on Enter
+        if (isTyping) inputBuffer.toDoubleOrNull()?.let { value = cfg.snapToStep(it) }
+        inputBuffer = ""
         inputHandler?.resetState()
     }
 

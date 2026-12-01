@@ -25,9 +25,9 @@ object CreeperBeamSolver: PuzzleSolver {
     private data class BeamPair(val start: BlockPos, val end: BlockPos, val color: Color = Color.WHITE)
 
     private val beamSolutions by lazy {
-        DataDownloader.loadJson<List<List<List<Int>>>>("creeperBeamSolutions.json").map {
+        DataDownloader.loadJson<List<List<List<Int>>>>("creeperBeamSolutions.json")?.map {
             BeamPair(BlockPos(it[0][0], it[0][1], it[0][2]), BlockPos(it[1][0], it[1][1], it[1][2]))
-        }
+        } ?: emptyList()
     }
 
     private val currentSolve = CopyOnWriteArrayList<BeamPair>()

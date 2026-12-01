@@ -33,6 +33,9 @@ object WebSocket: ISelfInit {
     /// says nothing in chat; the log line is kept, the first-failure chat line is the fork's.)
     @Volatile private var failureReported = false
 
+    /// fork: strips `token=...` out of anything printed; the handshake URL carries the bearer token in its query.
+    private fun redact(message: String?) = message?.replace(Regex("(?i)token=[^&\\s,)\\]]*"), "token=<redacted>")
+
     override fun init() {
         ThreadUtils.addShutdownHook {
             scope.cancel()
@@ -99,12 +102,15 @@ object WebSocket: ISelfInit {
         }
         catch (e: Throwable) {
             if (e is CancellationException) throw e
-            logger.info("[WebSocket] error: ${e.message}")
+            // fork: e.message quotes the request URL, and that URL carries the API token as a query parameter - Ktor's
+            // timeout messages render the whole URL, so the bearer token used to reach chat and the log file
+            val reason = redact(e.message)
+            logger.info("[WebSocket] error: $reason")
             /// fork: first failure only — see failureReported. The retry line is included so a
             /// single chat message is not mistaken for a one-off.
             if (! failureReported) {
                 failureReported = true
-                ChatUtils.modMessage("[WebSocket] error: ${e.message} — retrying every 60s")
+                ChatUtils.modMessage("[WebSocket] error: $reason — retrying every 60s")
             }
         }
         finally {

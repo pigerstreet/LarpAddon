@@ -61,6 +61,12 @@ object PfMenuFeed {
 
     private val http by lazy { HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build() }
 
+    init {
+        // fork: close() was only reachable from the screen's removed() and the container-close handler, so quitting
+        // with the Party Finder open left this socket to the process exit. The main WebSocket already has this hook.
+        com.github.noamm9.utils.ThreadUtils.addShutdownHook { close() }
+    }
+
     /** Seconds since the site's bot last read [floor]'s menu, or null when it has not. */
     fun ageSeconds(floor: String): Long? = listings[floor]?.let { (System.currentTimeMillis() + skew - it.at).coerceAtLeast(0L) / 1000 }
 

@@ -23,7 +23,7 @@ object BoulderSolver: PuzzleSolver {
 
     private data class BoulderBox(val box: BlockPos, val click: BlockPos, val render: BlockPos)
 
-    private val boulderSolutions by lazy { DataDownloader.loadJson<Map<String, List<List<Double>>>>("boulderSolutions.json") }
+    private val boulderSolutions by lazy { DataDownloader.loadJson<Map<String, List<List<Double>>>>("boulderSolutions.json") ?: emptyMap() }
     private var currentSolution = mutableListOf<BoulderBox>()
 
     private var inBoulder = false

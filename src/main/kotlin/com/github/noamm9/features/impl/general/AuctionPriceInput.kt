@@ -107,7 +107,9 @@ object AuctionPriceInput: Feature("Replaces the sign input with a proper textbox
             if (! rememberInput["Text"] || ! inputTyped) input = defaultText.value
             mode = if (rememberInput["Mode"] && mode != null) mode else InputMode.entries[defaultMode.value]
             if (separateTexts()) {
-                input = savedInputs[mode !!].orEmpty()
+                // fork: nothing is saved per mode until you type, so `.orEmpty()` overwrote the configured Default
+                // text with "" on the first open and the box came up empty
+                input = savedInputs[mode !!] ?: defaultText.value
                 loaded = input
             }
 

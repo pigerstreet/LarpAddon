@@ -76,8 +76,11 @@ object UpdateChecker: Feature(
 
 
     private fun isNewerVersion(remote: String, local: String): Boolean {
-        val r = remote.split(".").map(String::toInt)
-        val l = local.split(".").map(String::toInt)
+        // fork: a tag like "v1.3.7" or "1.3.7-beta" threw NumberFormatException out of here, and the single catch-all
+        // in runCheck reported a successful check as "failed to check for updates"
+        fun parts(v: String) = v.trim().removePrefix("v").split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+        val r = parts(remote)
+        val l = parts(local)
 
         for (i in 0 until maxOf(r.size, l.size)) {
             val rv = r.getOrNull(i) ?: 0
@@ -92,7 +95,13 @@ object UpdateChecker: Feature(
         val repo = "Noamm9/NoammAddons"
         val releases = "https://github.com/$repo/releases/latest"
         val actions = "https://github.com/$repo/actions"
-        openUri(URI(page ?: (if (source.value == 0) releases else actions)))
+        val fallback = URI(if (source.value == 0) releases else actions)
+        // fork: `page` comes straight from the API response; only an http(s) github.com page is ever opened, so a
+        // compromised or misconfigured relay cannot hand the button a file:/custom-scheme URI
+        val uri = runCatching { URI(page ?: fallback.toString()) }.getOrNull()
+            ?.takeIf { it.scheme in setOf("http", "https") && it.host in setOf("github.com", "www.github.com") }
+            ?: fallback
+        openUri(uri)
     }
 
     @Serializable private data class Release(val tag_name: String, val html_url: String, val created_at: String)

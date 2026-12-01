@@ -31,7 +31,7 @@ object ChatFeatures: Feature(jsonName = "Chat", description = "Useful tweaks for
 
     private val autoDialogue by ToggleSetting("Auto dialogue").withDescription("Automatically continues dialogues with NPCs.")
 
-    private val uselessMessages by lazy { DataDownloader.loadJson<List<String>>("uselessMessages.json").map(::Regex) }
+    private val uselessMessages by lazy { (DataDownloader.loadJson<List<String>>("uselessMessages.json") ?: emptyList()).map(::Regex) }
     private val customHiders = PogObject("customHiders", mutableListOf<Regex>())
 
     private val explosiveShotRegex = Regex("^Your Explosive Shot hit (\\d+) (enemy|enemies) for ([\\d,.]+) damage\\.$") // https://regex101.com/r/xsBn8E/1

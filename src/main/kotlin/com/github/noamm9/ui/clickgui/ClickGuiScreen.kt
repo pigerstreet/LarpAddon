@@ -53,6 +53,9 @@ class ClickGuiScreen: Screen(Component.literal("ClickGUI")) {
         val mX = Resolution.getMouseX(mouseX.toDouble())
         val mY = Resolution.getMouseY(mouseY.toDouble())
         Resolution.push(context)
+        // fork: try/finally like every other Resolution site - a throw out of a widget or a window preview used to skip
+        // the pop and skew every 2D draw after the GUI for the rest of the frame, every frame
+        try {
 
         context.drawVerticalGradient(0, 0, Resolution.width, Resolution.height, Color(0, 0, 0, 100), Color(0, 0, 0, 150))
         context.drawSearchBar(mX.toFloat(), mY.toFloat())
@@ -64,8 +67,16 @@ class ClickGuiScreen: Screen(Component.literal("ClickGUI")) {
         draggingPanel?.render(context, mX, mY)
 
         // fork: QuietMenu can hide a feature while its settings window is open ("Advanced settings" off); that window
-        // kept its real name and its settings on screen
-        configWindows.removeIf { com.github.noamm9.features.impl.misc.QuietMenu.hides(it.feature) }
+        // kept its real name and its settings on screen. Go through the same teardown as a normal close, or a focused
+        // text field stays listening and a window that persists on close (CommandShortcuts) loses its state.
+        configWindows.removeIf { window ->
+            val hidden = com.github.noamm9.features.impl.misc.QuietMenu.hides(window.feature)
+            if (hidden) {
+                window.clearFocus()
+                window.onClose()
+            }
+            hidden
+        }
         configWindows.forEachIndexed { index, window -> window.render(context, mX, mY, index == configWindows.lastIndex) }
 
         val cursor = configWindows.asReversed().firstNotNullOfOrNull { it.cursorAt(mX.toFloat(), mY.toFloat()) }
@@ -73,7 +84,9 @@ class ClickGuiScreen: Screen(Component.literal("ClickGUI")) {
         else MouseHelper.setCursor(cursor)
 
         TooltipManager.draw(context, Resolution.width, Resolution.height)
-        Resolution.pop(context)
+        } finally {
+            Resolution.pop(context)
+        }
     }
 
     private fun GuiGraphicsExtractor.drawSearchBar(mX: Float, mY: Float) {
@@ -254,6 +267,9 @@ class ClickGuiScreen: Screen(Component.literal("ClickGUI")) {
 
         if (searchHandler.keyPressed(keyEvent)) return true
         if (keyEvent.hasControlDown() && keyEvent.input() == InputConstants.KEY_F) {
+            // fork: only one text field may listen. The search box stole focus while a window's field stayed listening,
+            // so the search showed a caret but every keystroke still went to the window
+            configWindows.forEach { it.clearFocus() }
             searchHandler.listening = ! searchHandler.listening
             return true
         }

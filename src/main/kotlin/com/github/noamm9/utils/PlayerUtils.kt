@@ -211,7 +211,11 @@ object PlayerUtils: ISelfInit, Shortcuts {
         waitTicks(2) { swapToSlot(prev) }
         delay(100)
 
-        mc.options.keyUse.isDown = hold
+        // fork: `hold` is a snapshot from before the ~150 ms swap, so releasing the button during it had the key forced
+        // back down with nothing holding it - the client then used the item every tick until the next physical click
+        if (hold && org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.window.handle(), org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+            mc.options.keyUse.isDown = true
+        }
     }
 
     override fun init() {

@@ -30,7 +30,7 @@ object WaterBoardSolver: PuzzleSolver {
     override val enabled get() = PuzzleSolvers.water.value
 
     private val waterSolutions by lazy {
-        DataDownloader.loadJson<Map<String, Map<String, Map<String, List<Double>>>>>("waterSolutions.json")
+        DataDownloader.loadJson<Map<String, Map<String, Map<String, List<Double>>>>>("waterSolutions.json") ?: emptyMap()
     }
 
     /// fork: built on Dispatchers.Default and read by the render thread, so it is only ever replaced

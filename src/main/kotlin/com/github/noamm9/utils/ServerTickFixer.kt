@@ -22,13 +22,16 @@ object ServerTickFixer: ISelfInit {
     private const val MAX_PINGLESS_GAP = 250_000_000L
     private const val FREEZE_NANOS = 2_000_000_000L
 
-    private var lastBurst = 0L
-    private var pinglessBursts = 0
-    private var anchorGameTime = - 1L
-    private var postedTicks = 0L
-    private var pendingSkips = 0L
-    private var usingPings = true
-    private var worldHasPings = false
+    // fork: written from the netty thread (the packet handler) and from the client thread (world change, login,
+    // respawn), so every field is published; a segment reset racing the handler could post a burst of phantom or
+    // missing server ticks, and every server-tick timer downstream followed it
+    @Volatile private var lastBurst = 0L
+    @Volatile private var pinglessBursts = 0
+    @Volatile private var anchorGameTime = - 1L
+    @Volatile private var postedTicks = 0L
+    @Volatile private var pendingSkips = 0L
+    @Volatile private var usingPings = true
+    @Volatile private var worldHasPings = false
 
     override fun init() {
         EventBus.register<WorldChangeEvent> { resetWorld() }
