@@ -83,7 +83,9 @@ object ItemOverlays: Feature("Display info about various items.", toggled = true
 
         val ultimate = stack.customData.getCompoundOrEmpty("enchantments").keySet().firstOrNull { it.startsWith("ultimate_") } ?: return
         val abbreviation = ultimateAbbreviation(ultimate.removePrefix("ultimate_"))
-        context.drawString("§d§l$abbreviation", x, y, scale = if (abbreviation.length > 2) 0.6 else 0.8)
+        // fork (owner, 2026-12-01): a little down and to the right of the slot's corner, clear of the rarity overlay's
+        // border.
+        context.drawString("§d§l$abbreviation", x + 2, y + 2, scale = if (abbreviation.length > 2) 0.6 else 0.8)
     }
 
     /// fork: SE / Dupl / FT are the owner's abbreviations; anything else falls back to initials (`OFA`) or a short word.
