@@ -651,33 +651,47 @@ If a sync conflicts here, each change is independent and small: take upstream's 
 the note in that one file. `TerminalSolver.kt` is the one to keep if only one survives, because it
 is a bug fix rather than a saving.
 
-### The legit jar keeps the auto-close features
+### The legit jar is the strict build
 
 LarpAddon builds two jars from one tree: `na.jar` (CHEAT) and `NoammAddons-*-legit.jar` (LEGIT), split by
-`//#if CHEAT` gates. The owner runs the CHEAT jar in `tung sahur` and the LEGIT jar in `tung sahur legit`,
-and wants the legit jar to be the plain legit build **plus** the features that only close menus.
+`//#if CHEAT` gates. The owner runs the CHEAT jar in `tung sahur` and the LEGIT jar in `tung sahur legit`, and from
+2026-12-01 **both are built and installed on every change**. The legit jar is the repo's own legit build, plus this
+fork's modifications, plus the cheat-only features that are client-side only. Every difference from the cheat jar
+sits behind `if (NoammAddons.isCheat)` (a compile-time constant), so the cheat jar's behaviour is unchanged by
+construction.
 
-So these are built into both flavours, and nothing else is: every other CHEAT gate is untouched.
+**Built into the legit jar now** (their `//#if CHEAT` wrapper or block removed): `AutoGFS`, `TrevorHelper`,
+`HiddenMobs`, `IHateDoors`, `IHateDiorite`, `LavaToWater`, `SnappyTappy`, `ZeroPingCamera`; `StarMobESP` Box ESP +
+Box Style; `Box3D` Phase; `MapConfig` Cheater Map + Mimic ESP + Highlight Mimic Room + Class Split Highlight, with
+`MapRenderer` and `DungeonMap` drawing them; `Camera` Camera Clip + Custom Camera Distance (their
+`showIf { isCheat }` removed); `PlayerOpacity` Click Through; `BreakerHelper` both guards; `ArchitectDraft` Auto
+Draft; `ChatFeatures` Auto dialogue. Their support mixins (`MixinCamera`, `MixinEntityRenderDispatcher`,
+`MixinEntityRenderer`, `MixinFluidStateModelSet`, `MixinLavaFogEnvironment`, `MixinKeyboardInput`,
+`MixinLocalPlayer`, `MixinRenderSectionRegion`, `MixinSodiumLevelSlice`, `MixinMinecraft`,
+`MixinMultiPlayerGameMode`) follow them.
 
-| Feature | Setting | File |
-| --- | --- | --- |
-| Close the secret chest the moment it opens | `Close Chest` (Secrets) | `features/impl/dungeon/Secrets.kt` |
-| Close the loadout menu after using a slot | `Auto Close On Use` (Loadout Keybinds) | `features/impl/general/LoadoutKeybinds.kt` |
-| Close the wardrobe after using a slot | `Auto Close On Use` (Wardrobe Keybinds) | `features/impl/general/WardrobeKeybinds.kt` |
+**Still cheat-only**: `AutoTerminal`, `TermAutoClicker`, `AutoI4`, `DebuffHelper`, `PvpBlink`, `AutoBlazeDagger`,
+`Abilities` Auto Use Ultimate, the `BloodCamp` triggerbot set, `Secrets` triggerbot and hitboxes, `M7Relics` relic
+look / both triggerbots / Block Wrong Relic / Full Block Anvil, `SimonSays` triggerbot and auto start, `Etherwarp`
+Left-Click Etherwarp, and `/na swapmask`.
 
-`Loadout`/`Wardrobe` had nothing but these gates, so every `//#if CHEAT` in them is gone. `Secrets` is the
-exception: `Close Chest` shared one gate with the lever/button/skull/mushroom hitbox options, so it was
-split out and the hitboxes (and `onEnable`, `getButtonShape`, the `GameStartEvent` culling hook) stay behind
-`//#if CHEAT`.
+**Close timing** (this replaces the previous "the legit jar keeps the auto-close features" patch): Instant Open stays
+in both jars; a leap or pet picked in the legit jar sets `clicked = true` instead of closing at once (upstream's own
+shape); the held leap click goes out 120-260 ms after the menu's contents arrive and its close 2-3 ticks after that;
+`Close Chest`, the loadout auto-close and the wardrobe auto-close go out 2-3 ticks late. The cheat jar keeps every
+instant path.
 
-`LeapMenu` and `PetMenu` also close the container the instant a slot is clicked in the legit jar. Upstream does
-`if (NoammAddons.isCheat) player.closeContainer() else clicked = true`, i.e. the legit build waits for the
-server. The owner asked for the instant close in both builds, so the branch is gone and both call
-`player.closeContainer()` unconditionally (the now-unused `NoammAddons` import is removed too).
-If a sync conflicts on that line, keep the unconditional close.
+**Quiet menu** (`features/impl/misc/QuietMenu.kt`, strict build only): hides those eight features' ClickGui entries
+and the un-gated settings from their own pages, and mirrors one innocuous toggle for each onto the Camera page (Auto
+Refill, Animal Helper, Helper Accept, Helper Call, Show Invisible Mobs, Glass Doors, Glass Pillars, Clear Lava, Smooth
+Keys, Camera Prediction, Box ESP, Full Map, Split Outline, Chest Highlight, Click Through, Auto Draft, Auto Dialogue).
+The real setting stays authoritative: a tick resync overwrites a mirror from its target, so a config load cannot
+leave the two disagreeing. `ui/clickgui/components/CategoryPanel.kt` carries one filter line for the hidden entries.
 
-If a sync conflicts in `Secrets.kt`, upstream has touched the gated block. Keep upstream's code, and keep
-`closeChest` and its `MainThreadPacketReceivedEvent.Pre` handler **outside** `//#if CHEAT`.
+Notes for when this conflicts: in `Secrets.kt` keep `closeChest` and its `MainThreadPacketReceivedEvent.Pre` handler
+outside `//#if CHEAT` (the hitboxes stay inside); in `LeapMenu`/`PetMenu` keep the `if (NoammAddons.isCheat)` branch;
+in the eight whole-feature files upstream may re-add the gate, so after a sync check that each still starts without
+`//#if CHEAT`; in `CategoryPanel` keep the `QuietMenu.hides` filter on the feature list.
 
 ### Slot Binding imports the bindings upstream's refactor orphaned
 
