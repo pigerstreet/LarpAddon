@@ -125,15 +125,11 @@ object Secrets: Feature(), IFeatureWindow {
             val packet = event.packet as? ClientboundOpenScreenPacket ?: return@register
             if (! packet.type.equalsOneOf(MenuType.GENERIC_9x3, MenuType.GENERIC_9x6)) return@register
             if (! packet.title.unformattedText.equalsOneOf("Chest", "Large Chest")) return@register
-            val containerId = packet.containerId
-            // fork: the cheat jar closes the chest at once; the legit jar closes it a couple of ticks later.
-            if (NoammAddons.isCheat) {
-                ServerboundContainerClosePacket(containerId).send()
-                event.isCanceled = true
-                return@register
-            }
+            // fork: closes at once in both jars. The open is cancelled, so no chest is ever drawn, and the close
+            // packet shuts whatever menu the server has open when it lands - delaying it only risks a stray close
+            // of a menu the player opened in the meantime.
+            ServerboundContainerClosePacket(packet.containerId).send()
             event.isCanceled = true
-            ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { ServerboundContainerClosePacket(containerId).send() }
         }
 
         //#if CHEAT

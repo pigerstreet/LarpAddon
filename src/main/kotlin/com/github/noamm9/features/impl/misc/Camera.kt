@@ -62,13 +62,6 @@ object Camera: Feature() {
     }
 
     override fun init() {
-        //#if LEGIT
-        register<GameStartEvent> {
-            noCameraClip.value = false
-            customCameraDistance.value = false
-        }
-        //#endif
-
         register<MainThreadPacketReceivedEvent.Pre> {
             if (! doubleSneakFix.value) return@register
             val packet = event.packet as? ClientboundSetEntityDataPacket ?: return@register

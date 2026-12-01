@@ -1,6 +1,5 @@
 package com.github.noamm9.mixin;
 
-//#if CHEAT
 
 import com.github.noamm9.features.impl.dungeon.IHateDoors;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -17,4 +16,3 @@ public abstract class MixinSodiumLevelSlice {
         return IHateDoors.getRenderState(x, y, z, original);
     }
 }
-//#endif

@@ -1,6 +1,5 @@
 package com.github.noamm9.mixin;
 
-//#if CHEAT
 
 import com.github.noamm9.features.impl.visual.PlayerOpacity;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -19,4 +18,3 @@ public class MixinLocalPlayer {
         return original.and(entity -> ! PlayerOpacity.shouldClickThrough(entity));
     }
 }
-//#endif

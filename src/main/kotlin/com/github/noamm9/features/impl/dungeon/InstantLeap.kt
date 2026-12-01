@@ -41,6 +41,8 @@ object InstantLeap {
     private var queued: String? = null
     private var queuedAt = 0L
     private var dismissedAt = 0L
+    /** when the legit jar's delayed leap click is due, so [holding] keeps the real menu hidden until it lands */
+    private var pendingClickAt = 0L
 
     /** KeyMapping.click: true when this press opened the stand-in (the click is then used up here). */
     @JvmStatic fun onPress(key: InputConstants.Key): Boolean {
@@ -104,7 +106,7 @@ object InstantLeap {
     }
 
     /** A pick is waiting for the real menu: the custom menu draws nothing meanwhile. */
-    @JvmStatic fun holding() = queued != null
+    @JvmStatic fun holding() = queued != null || pendingClickAt > System.currentTimeMillis()
 
     /** The server opened a menu. */
     @JvmStatic fun onOpened() {
@@ -160,7 +162,10 @@ object InstantLeap {
         if (! NoammAddons.isCheat) {
             val clickSlot = slot.index
             val containerId = screen.menu.containerId
-            ThreadUtils.setTimeout(120L + (0L .. 140L).random()) { clickLater(name, clickSlot, containerId) }
+            val delay = 120L + (0L .. 140L).random()
+            pendingClickAt = System.currentTimeMillis() + delay
+            // ThreadUtils.setTimeout runs on Dispatchers.Default: everything below is client-thread state
+            ThreadUtils.setTimeout(delay) { mc.execute { clickLater(name, clickSlot, containerId) } }
             return
         }
         LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
@@ -171,12 +176,16 @@ object InstantLeap {
 
     /// fork: the legit jar's click, 120-260 ms after the menu's contents arrived, and the close 2-3 ticks behind it.
     private fun clickLater(name: String, slotIndex: Int, containerId: Int) {
+        pendingClickAt = 0
         val player = mc.player ?: return
         val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
         if (screen is Predicted || screen.menu !== player.containerMenu || screen.menu.containerId != containerId) return
         LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
         mc.gameMode?.handleContainerInput(containerId, slotIndex, 0, ContainerInput.PICKUP, player)
-        ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
+        // only the menu we clicked: closeContainer() closes whatever is open when it runs
+        ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+            if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
+        }
         ChatUtils.modMessage("Teleporting to $name.")
     }
 

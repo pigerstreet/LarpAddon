@@ -49,12 +49,7 @@ object EtherwarpHelper {
     }
 
     private fun getZeroPingCameraPos(fallback: Vec3): Vec3 {
-        //#if CHEAT
-        val zeroPingTeleport = com.github.noamm9.features.impl.misc.ZeroPingCamera
-        return zeroPingTeleport.getPredictedPosition() ?: fallback
-        //#else
-        //!return fallback
-        //#endif
+        return com.github.noamm9.features.impl.misc.ZeroPingCamera.getPredictedPosition() ?: fallback
     }
 
     private fun traverseVoxels(start: Vec3, end: Vec3): EtherPos {

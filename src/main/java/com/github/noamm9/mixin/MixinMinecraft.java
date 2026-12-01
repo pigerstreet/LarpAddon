@@ -174,7 +174,9 @@ public abstract class MixinMinecraft {
         //!    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
         //!    return original;
         //!}
-        //!if (canceled) return false;
+        // fork: same answer as the cheat branch above. Box ESP cancels the glow and draws its own boxes from
+        // entitiesForRendering(), and a bare `false` let EntityCulling drop the entity, so the box vanished too.
+        //!if (canceled) return ! ((Minecraft) (Object) this).isSameThread();
         //#endif
 
         glow.noammaddons$isGlowing(wants);

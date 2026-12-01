@@ -42,6 +42,7 @@ object QuietMenu: ISelfInit {
         Entry("Smooth Keys", "SnappyTappy", null),
         Entry("Camera Prediction", "ZeroPingCamera", null),
         Entry("Box ESP", "StarMobESP", "Box ESP"),
+        Entry("Phase Boxes", "Box3D", "Phase"),
         Entry("Full Map", "MapConfig", "Cheater Map"),
         Entry("Split Outline", "MapConfig", "Class Split Highlight"),
         Entry("Chest Highlight", "MapConfig", "Mimic ESP"),
@@ -53,7 +54,11 @@ object QuietMenu: ISelfInit {
     private var applied = false
 
     /** true when [feature]'s ClickGui entry must be skipped. Called from the category panel. */
-    fun hides(feature: Feature) = ! NoammAddons.isCheat && feature::class.java.simpleName in hiddenFeatures
+    fun hides(feature: Feature): Boolean {
+        if (NoammAddons.isCheat) return false
+        apply()
+        return feature::class.java.simpleName in hiddenFeatures
+    }
 
     override fun init() {
         if (NoammAddons.isCheat) return
@@ -67,26 +72,24 @@ object QuietMenu: ISelfInit {
         applied = true
 
         for (entry in entries) {
-            val feature = FeatureManager.features.find { it::class.java.simpleName == entry.owner } ?: continue
-            entry.feature = feature
-
             if (entry.setting == null) {
-                val mirror = ToggleSetting(entry.label, feature.enabled).apply { section = "Strict" }
-                mirror.changeListener = { wanted ->
-                    if (feature.enabled != wanted) {
-                        feature.enabled = wanted
-                        if (wanted) feature.onEnable() else feature.onDisable()
-                    }
-                }
+                val feature = FeatureManager.features.find { it::class.java.simpleName == entry.owner } ?: continue
+                entry.feature = feature
+
+                val mirror = mirror(entry.label, feature.enabled)
+                mirror.changeListener = { wanted -> if (feature.enabled != wanted) feature.toggle() }
                 camera.configSettings.add(mirror)
                 entry.mirror = mirror
                 continue
             }
 
-            val real = feature.configSettings.find { it.jsonName == entry.setting } as? ToggleSetting ?: continue
+            val real = FeatureManager.features.asSequence()
+                .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
+                .firstOrNull() ?: continue
+            entry.real = real
             real.visibility = { false }
 
-            val mirror = ToggleSetting(entry.label, real.value).apply { section = "Strict" }
+            val mirror = mirror(entry.label, real.value)
             mirror.changeListener = { wanted -> if (real.value != wanted) real.value = wanted }
             camera.configSettings.add(mirror)
             entry.mirror = mirror
@@ -102,6 +105,11 @@ object QuietMenu: ISelfInit {
             if (mirror.value != current) mirror.value = current
         }
     }
+
+    /// A mirror is not a source of truth: its jsonName is random every session, so config.json can never load one
+    /// back over the setting it mirrors (the reader resolves settings by jsonName).
+    private fun mirror(label: String, default: Boolean) =
+        ToggleSetting(label, default).apply { section = "Strict"; jsonName = "quiet-menu-" + java.util.UUID.randomUUID() }
 
     private class Entry(val label: String, val owner: String, val setting: String?) {
         var feature: Feature? = null

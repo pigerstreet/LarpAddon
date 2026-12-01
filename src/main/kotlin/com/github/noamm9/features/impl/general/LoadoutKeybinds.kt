@@ -78,7 +78,12 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
 
             // fork: the cheat jar closes the re-opened menu at once; the legit jar closes it a couple of ticks later.
             if (NoammAddons.isCheat) player.closeContainer()
-            else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
+            else {
+                val containerId = player.containerMenu.containerId
+                ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+                    if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
+                }
+            }
             pendingAutoClose = false
         }
 
@@ -126,11 +131,23 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
                 return
             }
             // fork: the cheat jar closes on the click; the legit jar closes a couple of ticks later, so the menu is
-            // not shut in the same instant the equip was clicked.
-            if (NoammAddons.isCheat) player.closeContainer()
-            else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
-            ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
-            pendingAutoClose = true
+            // not shut in the same instant the equip was clicked. The flag is armed only after our own close has
+            // gone out - the Sent handler clears it on any close while the menu is up, and arming first would stop
+            // the re-opened menu from ever being closed.
+            if (NoammAddons.isCheat) {
+                player.closeContainer()
+                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                pendingAutoClose = true
+            }
+            else {
+                val containerId = player.containerMenu.containerId
+                ThreadUtils.scheduledTask(2 + (0 .. 1).random()) {
+                    val p = mc.player
+                    if (p != null && p.containerMenu.containerId == containerId) p.closeContainer()
+                    ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                    pendingAutoClose = true
+                }
+            }
         }
     }
 

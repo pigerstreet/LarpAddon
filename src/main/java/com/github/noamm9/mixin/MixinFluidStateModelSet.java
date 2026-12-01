@@ -1,6 +1,5 @@
 package com.github.noamm9.mixin;
 
-//#if CHEAT
 
 import com.github.noamm9.features.impl.visual.LavaToWater;
 import net.minecraft.client.renderer.block.FluidModel;
@@ -18,4 +17,3 @@ public abstract class MixinFluidStateModelSet {
         LavaToWater.modelHook((FluidStateModelSet) (Object) this, state, cir);
     }
 }
-//#endif

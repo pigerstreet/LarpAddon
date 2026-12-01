@@ -69,6 +69,7 @@ object PetMenu: Feature("Replaces the Pets inventory with a custom pet wheel."),
                 if (currentTittle.startsWith("Loadout") || currentTittle.endsWith("Loadouts")) return@register
                 lastContainerId = event.packet.containerId
                 wheelPage = 0
+                clicked = false
             }
             else if (event.packet is ClientboundContainerClosePacket && lastContainerId != - 1) {
                 lastContainerId = - 1

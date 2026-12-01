@@ -40,6 +40,7 @@ import com.github.noamm9.utils.uppercaseFirst
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.sounds.SoundEvents
@@ -207,6 +208,9 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
             if (clicked) {
                 clicked = false
                 player.closeContainer()
+                // the menu is gone: without this the key that closed it would also trigger a leap, and that click
+                // would go out against the inventory menu (container id 0) with a leap-menu slot index
+                return@register
             }
 
             val index = getKeybindIndex(event.key, mouse = false) ?: return@register
@@ -244,6 +248,8 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
         register<MainThreadPacketReceivedEvent.Post> {
             if (event.packet is ClientboundContainerClosePacket) clicked = false
+            // a menu replaced without a close must not leave the "close on the next key" flag armed
+            if (event.packet is ClientboundOpenScreenPacket) clicked = false
             LeapDebug.log {
                 val p = event.packet
                 if (p is ClientboundContainerClosePacket) "RECV container-close"

@@ -1,6 +1,5 @@
 package com.github.noamm9.mixin;
 
-//#if CHEAT
 
 import com.github.noamm9.features.impl.visual.LavaToWater;
 import net.minecraft.client.Camera;
@@ -48,4 +47,3 @@ public abstract class MixinLavaFogEnvironment {
         cir.setReturnValue(color);
     }
 }
-//#endif

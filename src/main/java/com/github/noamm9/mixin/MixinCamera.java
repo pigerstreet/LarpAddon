@@ -1,6 +1,5 @@
 package com.github.noamm9.mixin;
 
-//#if CHEAT
 
 import com.github.noamm9.NoammAddons;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -40,6 +39,7 @@ public abstract class MixinCamera {
         }
     }
 
+    //#if CHEAT
     @Inject(method = "calculateFov", at = @At(value = "RETURN"), cancellable = true)
     private void calculateFovHook(float partialTicks, CallbackInfoReturnable<Float> cir) {
         cir.setReturnValue(INSTANCE.enabled && getCustomFOV().getValue() ? cir.getReturnValue() * noammaddons$getFOVRatio() : cir.getReturnValue());
@@ -55,5 +55,5 @@ public abstract class MixinCamera {
         // essential zoom changes the fov directly so we divide it to get the scale amount
         return getCustomFOVSlider().getValue().floatValue() / NoammAddons.getMc().options.fov().get().floatValue();
     }
+    //#endif
 }
-//#endif

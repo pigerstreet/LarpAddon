@@ -40,10 +40,8 @@ public abstract class MixinEntityRenderer {
         if (state.nameTagAttachment == null) state.nameTagAttachment = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getYRot(partialTicks));
     }
 
-    //#if CHEAT
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void moveToZeroPingPosition(Entity entity, EntityRenderState state, float partialTicks, CallbackInfo ci) {
         com.github.noamm9.features.impl.misc.ZeroPingCamera.renderStateHook(entity, state);
     }
-    //#endif
 }

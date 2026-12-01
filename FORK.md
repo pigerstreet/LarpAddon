@@ -668,7 +668,11 @@ Box Style; `Box3D` Phase; `MapConfig` Cheater Map + Mimic ESP + Highlight Mimic 
 Draft; `ChatFeatures` Auto dialogue. Their support mixins (`MixinCamera`, `MixinEntityRenderDispatcher`,
 `MixinEntityRenderer`, `MixinFluidStateModelSet`, `MixinLavaFogEnvironment`, `MixinKeyboardInput`,
 `MixinLocalPlayer`, `MixinRenderSectionRegion`, `MixinSodiumLevelSlice`, `MixinMinecraft`,
-`MixinMultiPlayerGameMode`) follow them.
+`MixinMultiPlayerGameMode`) lost their `//#if CHEAT` with them: without that the features compiled in but nothing
+called them. `DungeonScanner`'s mimic scan (which gated only the mimic, never the tile scan) and
+`EtherwarpHelper.getZeroPingCameraPos` are un-gated for the same reason. `MixinCamera` keeps its `Custom FOV` members
+gated, and `MixinMinecraft`'s legit branch now answers a cancelled glow the way the cheat branch does, or
+EntityCulling culls the very entities Box ESP draws.
 
 **Still cheat-only**: `AutoTerminal`, `TermAutoClicker`, `AutoI4`, `DebuffHelper`, `PvpBlink`, `AutoBlazeDagger`,
 `Abilities` Auto Use Ultimate, the `BloodCamp` triggerbot set, `Secrets` triggerbot and hitboxes, `M7Relics` relic
@@ -678,7 +682,9 @@ Left-Click Etherwarp, and `/na swapmask`.
 **Close timing** (this replaces the previous "the legit jar keeps the auto-close features" patch): Instant Open stays
 in both jars; a leap or pet picked in the legit jar sets `clicked = true` instead of closing at once (upstream's own
 shape); the held leap click goes out 120-260 ms after the menu's contents arrive and its close 2-3 ticks after that;
-`Close Chest`, the loadout auto-close and the wardrobe auto-close go out 2-3 ticks late. The cheat jar keeps every
+the loadout and wardrobe auto-closes go out 2-3 ticks late in the legit jar only, and only for the container that was
+clicked; `Close Chest` stays immediate in both, because the open is cancelled and a late close would shut whatever menu
+the server has open by the time it lands. The cheat jar keeps every
 instant path.
 
 **Quiet menu** (`features/impl/misc/QuietMenu.kt`, strict build only): hides those eight features' ClickGui entries
@@ -1445,6 +1451,16 @@ so a second check inside that window counted the same shortfall and asked again,
 Notes for when this conflicts: keep `requestedAt` / `recentlyRequested` and the `!recentlyRequested(...)` term in the
 `pending` filter; everything else is upstream's.
 
+**Review pass, 2026-12-01 (four read-only subagents, every finding re-checked here).** Fixed after the first build:
+the support mixins above were still gated (four features and two settings were dead in the legit jar); `MixinCamera`
+split so Clip/Distance work in both while `Custom FOV` stays cheat-only; the mimic scan and the zero-ping etherwarp
+position un-gated; the ladder of timing delays moved onto the client thread (`ThreadUtils.setTimeout` runs on
+`Dispatchers.Default`) and each delayed `closeContainer()` now checks the container id it meant to close, because
+`closeContainer()` closes whatever is open when it runs; `holding()` covers the pending click so the real leap menu
+stops flashing; the leap keyboard handler returns after consuming `clicked` instead of firing a second leap at
+container id 0; the loadout/wardrobe auto-close arms `pendingAutoClose` only after its own close has gone out; and the
+quiet-menu mirrors are plain `ToggleSetting`s with a per-session random `jsonName` (`ToggleSetting` is final, and a
+stable name would have let `config.json` load a mirror back over the real setting).
 ## WebSocket: reconnect on account switch (upstream 99fbbacd, ported small)
 
 `utils/network/ApiAuth.kt` re-authenticates on the first world change after `mc.user.profileId` changes, and a

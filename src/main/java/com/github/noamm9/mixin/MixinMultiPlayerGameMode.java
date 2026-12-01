@@ -30,10 +30,8 @@ public class MixinMultiPlayerGameMode {
         }
     }
 
-    //#if CHEAT
     @Inject(method = "startDestroyBlock", at = @At("HEAD"))
     private void onBlockHit(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
         com.github.noamm9.features.impl.dungeon.BreakerHelper.onHitBlock(pos);
     }
-    //#endif
 }
