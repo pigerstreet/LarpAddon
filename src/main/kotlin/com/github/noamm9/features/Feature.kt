@@ -47,7 +47,6 @@ open class Feature(
 
     open fun toggle() {
         if (remotelyDisabled) return NotificationManager.push("Config GUI", "&b$name&f is temporarily disabled.")
-        if (com.github.noamm9.features.impl.misc.LegitMode.blocks(this)) return NotificationManager.push("Legit Mode", "&b$name&f stays off while Legit Mode is on.")
 
         enabled = ! enabled
         if (enabled) onEnable() else onDisable()

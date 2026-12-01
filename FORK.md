@@ -1,4 +1,4 @@
-﻿# Fork notes
+# Fork notes
 
 This fork tracks [Noamm9/NoammAddons](https://github.com/Noamm9/NoammAddons). Everything below exists
 so that pulling upstream updates stays a one-command job.
@@ -1453,28 +1453,3 @@ overlays keep their previous inventory-only scope. Owner request, 2026-12-01.
 Notes for when this conflicts: keep the `bowUltimate` setting, `drawBowUltimate` / `ultimateAbbreviation`, and the one
 line in `MixinGui` before the `ItemRarityFeature` block. engineerClient may add this upstream; if it ships an
 equivalent, delete all three and take theirs, unless this abbreviation set is the one wanted.
-
-## Legit Mode: one switch that turns off everything automatic
-
-`features/impl/misc/LegitMode.kt` is a new feature (MISC) with a single toggle. The boundary is the build's own
-`//#if CHEAT` split rather than a judgement call: what the LEGIT jar ships stays, and of what only the cheat jar
-ships, only the server-invisible parts stay (ESP, maps, HUDs, tooltips, camera/input tweaks, and chat or command
-automation - a command packet is indistinguishable from a typed one, and that is most of the quality of life).
-
-- `automated` - whole features only the cheat build has, whose point is acting for you: AutoTerminal,
-  TermAutoClicker, AutoI4, PvpBlink, AutoBlazeDagger and DebuffHelper. Switching the toggle on disables them.
-- `cheatSettings` - features the LEGIT jar also ships, with their server-visible part inside a `//#if CHEAT` block,
-  so only that setting is forced off and the render side survives: Etherwarp `Left-Click Etherwarp`, Abilities
-  `Auto Use Ultimate`, Secrets `Secrets Triggerbot`, BloodCamp `Blood Mobs Triggerbot`, M7Relics `Relic Look` /
-  `Relic Triggerbot` / `Relic Place Triggerbot`, SimonSays `Triggerbot` / `Auto Start`. A setting that cannot be
-  found is reported in chat instead of failing quietly.
-
-`Feature.toggle()` gained one line that refuses to re-enable a listed feature while the switch is on, and a
-`TickEvent.Start` guard re-applies both lists when a config load, a keybind or a click in the ClickGui sets one back.
-Everything the switch turned off or switched over is restored when it is switched off. Owner request, 2026-12-01,
-after ban reports around the leap menu and auto loadout close.
-
-Notes for when this conflicts: the two lists plus the one-line refusal in `Feature.toggle()` are the whole patch. If
-upstream rewrites `Feature`, keep the refusal line (`LegitMode.blocks(this)`). After an upstream sync, re-check the
-class names against the two jars (na.jar minus the legit jar, minus the render and chat features) and check that every
-`cheatSettings` name still sits inside a `//#if CHEAT` block.
