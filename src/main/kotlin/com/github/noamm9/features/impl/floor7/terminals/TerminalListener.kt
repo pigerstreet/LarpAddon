@@ -31,7 +31,6 @@ object TerminalListener: ISelfInit {
     var currentItems = mutableMapOf<Int, ItemStack>()
 
     val clickedSlots = mutableListOf<TerminalClick>()
-    var lastClick: Long? = null
 
     override fun init() {
         EventBus.register<ContainerFullyOpenedEvent> {
@@ -65,6 +64,16 @@ object TerminalListener: ISelfInit {
                     val container = mc.player?.containerMenu ?: return@register
                     val handler = currentHandler ?: return@register
                     if (packet.slot !in 0 until handler.slotCount) return@register
+
+                    // fork: a slot that changed answers the clicks waiting on it (and any older ones, which the server
+                    // must have dropped). Observed before the black-pane / Rubix skips below, so those answers are not
+                    // lost - they only don't need a re-solve. EC's TerminalHandler.answer() does the same.
+                    val previous = currentItems[packet.slot]
+                    if (previous == null || ! ItemStack.matches(previous, packet.item)) {
+                        val answered = TerminalClicks.answered(packet.slot)
+                        if (answered.isNotEmpty()) clickedSlots.removeAll(answered)
+                    }
+
                     if (packet.item.`is`(Items.STAINED_GLASS_PANE.black())) return@register
                     if (handler is RubixTerminal) return@register
 
@@ -95,7 +104,6 @@ object TerminalListener: ISelfInit {
                 is ServerboundContainerClickPacket -> {
                     if (! inTerm) return@register
                     if (currentHandler is MelodyTerminal) return@register
-                    lastClick = System.currentTimeMillis()
                 }
 
                 is ServerboundInteractPacket -> hit(event.packet.entityId)
@@ -108,16 +116,18 @@ object TerminalListener: ISelfInit {
             if (interactCooldown > 0) interactCooldown --
             InstantGui.tick() /// fork
 
-            val click = lastClick ?: return@register
             val handler = currentHandler ?: return@register
             val container = mc.player?.containerMenu ?: return@register
-            if (System.currentTimeMillis() - click < TerminalSolver.breakTimeout.value) return@register
-            ChatUtils.debug("terminal", "TERMINAL BROKE!!!!!!!")
 
+            // fork: engineerClient's timeout model. Only the clicks nothing answered are undone and re-offered; the old
+            // code cleared every in-flight click on one fixed poll, so a click the server had taken could be sent again.
+            val expired = TerminalClicks.expired(TerminalSolver.breakTimeout.value.toLong())
+            if (expired.isEmpty()) return@register
+            ChatUtils.debug("terminal", "click not answered, re-offering ${expired.map { it.slotId }}")
+
+            clickedSlots.removeAll(expired)
             handler.sync(container)
-
-            clickedSlots.clear()
-            lastClick = System.currentTimeMillis()
+            if (handler !is MelodyTerminal) for (slot in clickedSlots) handler.predict(slot)
         }
 
         EventBus.register<ChatMessageEvent> { InstantGui.onChat(event.component.string) } /// fork
@@ -144,8 +154,8 @@ object TerminalListener: ISelfInit {
         currentTitle = ""
         currentItems.clear()
         clickedSlots.clear()
+        TerminalClicks.clear()
         lastWindowId = - 1
-        lastClick = null
         initialOpenTick = 0
         initialOpenTime = 0
         fcDelay = 0

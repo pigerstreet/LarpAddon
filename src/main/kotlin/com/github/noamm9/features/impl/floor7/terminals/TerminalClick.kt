@@ -14,8 +14,12 @@ import net.minecraft.world.item.ItemStack
 data class TerminalClick(val slotId: Int, val btn: Int = 0) {
     fun send() {
         val connection = mc.connection ?: return
-        val stateId = mc.player?.containerMenu?.stateId ?: return
+        val menu = mc.player?.containerMenu ?: return
         val windowId = TerminalListener.lastWindowId.takeUnless { it == - 1 } ?: return
+        // fork: only while the live menu is the terminal's. The cached id alone could point a click at a window the
+        // server no longer has open (the old code sent with the cached id regardless)
+        if (menu.containerId != windowId) return
+        val stateId = menu.stateId
 
         ServerboundContainerClickPacket(
             windowId, stateId,
@@ -29,6 +33,7 @@ data class TerminalClick(val slotId: Int, val btn: Int = 0) {
         ChatUtils.debug("terminal", "Clicked $slotId on ${TerminalListener.currentHandler?.displayName}")
 
         TerminalListener.clickedSlots.add(this)
+        TerminalClicks.add(this)
         TerminalListener.currentHandler?.onSlotClick(slotId)
     }
 }
