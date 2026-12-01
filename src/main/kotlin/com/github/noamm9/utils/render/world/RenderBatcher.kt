@@ -1,5 +1,6 @@
 package com.github.noamm9.utils.render.world
 
+import com.github.noamm9.streamer.StreamerCapture
 import com.github.noamm9.utils.render.world.batches.FilledBatch
 import com.github.noamm9.utils.render.world.batches.LineBatch
 import com.mojang.blaze3d.vertex.PoseStack
@@ -34,16 +35,19 @@ object RenderBatcher {
     val tmpDir = Vector3f()
 
     fun filledBatch(phase: Boolean): FilledBatch {
+        StreamerCapture.captureFilled(phase)?.let { return it }
         val type = if (phase) NoammRenderTypes.DEBUG_FILLED else NoammRenderTypes.FILLED
         return buffers[active].filled.getOrPut(type) { FilledBatch(type) }
     }
 
     fun circleBatch(phase: Boolean): FilledBatch {
+        StreamerCapture.captureCircle(phase)?.let { return it }
         val type = if (phase) NoammRenderTypes.DEBUG_CIRCLE_FILLED else NoammRenderTypes.CIRCLE_FILLED
         return buffers[active].filled.getOrPut(type) { FilledBatch(type) }
     }
 
     fun lineBatch(phase: Boolean): LineBatch {
+        StreamerCapture.captureLines(phase)?.let { return it }
         val type = if (phase) NoammRenderTypes.DEBUG_LINES else NoammRenderTypes.LINES
         return buffers[active].lines.getOrPut(type) { LineBatch(type) }
     }

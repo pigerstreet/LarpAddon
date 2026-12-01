@@ -2,7 +2,9 @@ package com.github.noamm9.features.impl.floor7
 
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
 import com.github.noamm9.event.impl.TickEvent
+import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.WorldUtils
 import com.github.noamm9.utils.location.LocationUtils
 import net.minecraft.core.BlockPos
@@ -29,6 +31,10 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
     private var scannedPhase: Int? = null
     private var rescanAt = 0L
 
+    /// fork: stream mode. Exact states this feature replaced, so they can be put back while streaming.
+    /// `BlockPos.betweenClosed` hands out mutable positions, so the key must be immutable.
+    private val replaced = HashMap<BlockPos, BlockState>()
+
     override fun init() {
         register<MainThreadPacketReceivedEvent.Post> {
             if (LocationUtils.F7Phase != 2) return@register
@@ -37,7 +43,17 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
                 packet is ClientboundLevelChunkWithLightPacket) rescanAt = 0L
         }
 
+        register<WorldChangeEvent> {
+            replaced.clear()
+            scannedPhase = null
+            rescanAt = 0L
+        }
+
         register<TickEvent.Start> {
+            if (StreamerMode.blocked()) {
+                restoreOriginals()
+                return@register
+            }
             if (LocationUtils.F7Phase != 2) {
                 scannedPhase = null
                 return@register
@@ -48,9 +64,24 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
             rescanAt = now + RESCAN_MS
             for (pillar in pillars) for (pos in pillar.area) {
                 if (WorldUtils.getBlockAt(pos) !in DIORITE_BLOCKS) continue
+                replaced.putIfAbsent(pos.immutable(), WorldUtils.getStateAt(pos))
                 WorldUtils.setBlockAt(pos, pillar.glass)
             }
         }
+    }
+
+    /// fork: stream mode. Puts every replaced block back immediately on a flip (the tick loop would also do it,
+    /// but up to one tick later). Clearing the flag makes the next tick re-replace.
+    fun onStreamerModeChanged() = restoreOriginals()
+
+    /// fork: stream mode. Puts every replaced block back and forces a fresh scan on the next tick, so clearing
+    /// the flag re-replaces without waiting for the 5 s rescan timer.
+    private fun restoreOriginals() {
+        scannedPhase = null
+        rescanAt = 0L
+        if (replaced.isEmpty()) return
+        for ((pos, state) in replaced) WorldUtils.setBlockAt(pos, state)
+        replaced.clear()
     }
 
     private class Pillar(pos: BlockPos, val glass: BlockState) {

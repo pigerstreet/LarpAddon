@@ -5,6 +5,7 @@ import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.ChatUtils.unformattedText
 import com.github.noamm9.utils.items.ItemUtils.lore
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
@@ -32,6 +33,7 @@ object BlazeDaggerHUD: Feature("Blaze Slayer Dagger Attunement Helper") {
     override fun init() {
         hudElement(
             name = "Dagger Attunement Top",
+            enabled = { ! StreamerMode.active },
             shouldDraw = { topText.isNotEmpty() },
             centered = { true }
         ) { context, isExample ->
@@ -42,6 +44,7 @@ object BlazeDaggerHUD: Feature("Blaze Slayer Dagger Attunement Helper") {
 
         hudElement(
             name = "Dagger Attunement Bottom",
+            enabled = { ! StreamerMode.active },
             shouldDraw = { bottomText.isNotEmpty() },
             centered = { true }
         ) { context, isExample ->
@@ -49,6 +52,10 @@ object BlazeDaggerHUD: Feature("Blaze Slayer Dagger Attunement Helper") {
             context.drawCenteredString(text, 0, 0)
             return@hudElement text.width().toFloat() to text.height().toFloat()
         }
+
+        /// fork: stream mode. The game window hides these HUDs; the overlay keeps drawing them from the same state.
+        StreamerMode.registerHud("Dagger Attunement Top") { if (! enabled || topText.isEmpty()) emptyList() else listOf(topText) }
+        StreamerMode.registerHud("Dagger Attunement Bottom") { if (! enabled || bottomText.isEmpty()) emptyList() else listOf(bottomText) }
 
         register<TickEvent.Start> {
             if (! LocationUtils.inSkyblock) {

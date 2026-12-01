@@ -4,6 +4,7 @@ import com.github.noamm9.config.types.SliderSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.world.entity.Entity
 
@@ -66,7 +67,7 @@ object Camera: Feature() {
 
     @JvmStatic
     fun belowNameDistanceHook(entity: Entity, distance: Double): Double {
-        if (! enabled) return distance
+        if (! enabled || StreamerMode.blocked()) return distance
         if (! customCameraDistance.value) return distance
         if (entity != player) return distance
         return distance + cameraDistance.value.toDouble()

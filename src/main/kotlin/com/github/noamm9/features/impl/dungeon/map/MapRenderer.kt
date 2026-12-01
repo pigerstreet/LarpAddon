@@ -2,6 +2,7 @@ package com.github.noamm9.features.impl.dungeon.map
 
 import com.github.noamm9.NoammAddons.MOD_ID
 import com.github.noamm9.NoammAddons.mc
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.features.impl.dungeon.LeapMenuApi
 import com.github.noamm9.ui.hud.HudElement
 import com.github.noamm9.utils.ColorUtils.colorCodeByPercent
@@ -46,24 +47,25 @@ object MapRenderer: HudElement() {
     fun draw(ctx: GuiGraphicsExtractor, example: Boolean, extraInfo: Boolean): Pair<Float, Float> {
         val startX = MapUtils.startCorner.first.toFloat().let { if (it == 5f) it + 1f else it }
         val startY = MapUtils.startCorner.second.toFloat().let { if (it == 5f) it + 1f else it }
+        // Stream mode: the game window (what OBS captures) renders the legit map; the cheat view is drawn by the overlay.
+        val cheater = StreamerMode.mapCheater
 
         renderBackground(ctx)
         ctx.pose().translate(startX, startY)
 
         if (example && ! LocationUtils.inDungeon) {
-            ctx.renderRooms(MapPreview.tiles, MapPreview.CONNECTOR_SIZE, true)
-            ctx.renderText(MapPreview.rooms, MapPreview.CONNECTOR_SIZE, MapUtils.mapRoomSize / 2, true)
+            ctx.renderRooms(MapPreview.tiles, MapPreview.CONNECTOR_SIZE, true, cheater)
+            ctx.renderText(MapPreview.rooms, MapPreview.CONNECTOR_SIZE, MapUtils.mapRoomSize / 2, true, cheater)
         }
         else {
-            applyCheater()
-            ctx.renderRooms(DungeonScanner.dungeonList, HotbarMapScanner.quarterRoom.takeUnless { it == - 1 } ?: 4, false)
-            ctx.renderText(DungeonScanner.uniqueRooms.values, HotbarMapScanner.quarterRoom, HotbarMapScanner.halfRoom, false)
+            ctx.renderRooms(DungeonScanner.dungeonList, HotbarMapScanner.quarterRoom.takeUnless { it == - 1 } ?: 4, false, cheater)
+            ctx.renderText(DungeonScanner.uniqueRooms.values, HotbarMapScanner.quarterRoom, HotbarMapScanner.halfRoom, false, cheater)
         }
 
         ctx.pose().translate(- startX, - startY)
         if (example && ! LocationUtils.inDungeon) MapPreview.players.forEachIndexed { i, player -> ctx.drawPlayerHead(player, isSelf = i == 0) }
         else ctx.renderPlayerHeads()
-        if (extraInfo) renderExtraInfo(ctx, example)
+        if (extraInfo) renderExtraInfo(ctx, example, cheater)
 
         return 128f to if (MapConfig.mapExtraInfo.value) 140f else 128f
     }
@@ -76,9 +78,9 @@ object MapRenderer: HudElement() {
         ctx.drawBorder(0, 0, width, height, MapConfig.mapBorderColor.value, MapConfig.mapBorderWidth.value)
     }
 
-    private fun renderExtraInfo(ctx: GuiGraphicsExtractor, example: Boolean) {
+    private fun renderExtraInfo(ctx: GuiGraphicsExtractor, example: Boolean, cheater: Boolean) {
         if (! MapConfig.mapExtraInfo.value) return
-        if (! example && ! MapConfig.dungeonMapCheater.value && ! DungeonListener.dungeonStarted) return
+        if (! example && ! cheater && ! DungeonListener.dungeonStarted) return
 
         val secretsStr = "&6Secrets: &b${ScoreTracker.foundSecrets}&f/&b${ScoreTracker.secretsUntil300}&f/&e${DungeonScanner.secretCount}"
         val cryptsStr = colorCodeByPercent(ScoreTracker.cryptsCount, 6) + "C${ScoreTracker.cryptsCount}"
@@ -98,31 +100,24 @@ object MapRenderer: HudElement() {
         ctx.drawCenteredString(line2, 0f, 2f, scale = 0.7f)
     }
 
-    private fun applyCheater() {
-        if (! MapConfig.dungeonMapCheater.value) return
-        DungeonScanner.dungeonList.forEach { tile ->
-            if (tile.state == RoomState.UNOPENED) tile.state = RoomState.UNDISCOVERED
-        }
-    }
-
     private fun getDoorState(door: DoorTile): RoomState {
         if (door.roomTileIndices.size != 2) return RoomState.UNDISCOVERED
         if (door.roomTiles.any { it.state == RoomState.UNDISCOVERED }) return RoomState.UNDISCOVERED
         return RoomState.UNOPENED
     }
 
-    private fun GuiGraphicsExtractor.renderRooms(tiles: Array<Tile>, connectorSize: Int, preview: Boolean) {
+    private fun GuiGraphicsExtractor.renderRooms(tiles: Array<Tile>, connectorSize: Int, preview: Boolean, cheater: Boolean) {
         for (y in 0 .. 10) for (x in 0 .. 10) {
             val tile = tiles[y * 11 + x].takeUnless { it is Unknown } ?: continue
-            if (tile.state == RoomState.UNDISCOVERED && ! MapConfig.dungeonMapCheater.value) continue
-            if (tile is DoorTile && getDoorState(tile) == RoomState.UNDISCOVERED && ! MapConfig.dungeonMapCheater.value) continue
+            if (tile.state == RoomState.UNDISCOVERED && ! cheater) continue
+            if (tile is DoorTile && getDoorState(tile) == RoomState.UNDISCOVERED && ! cheater) continue
 
             var color = tile.getColor()
-            if (MapConfig.dungeonMapCheater.value && tile.state == RoomState.UNDISCOVERED) {
+            if (cheater && (tile.state == RoomState.UNDISCOVERED || tile.state == RoomState.UNOPENED)) {
                 color = color.lerp(MapConfig.colorUndiscovered.value, MapConfig.undiscoveredTint.value / 100f)
             }
 
-            if (MapConfig.dungeonMapCheater.value && MapConfig.highlightMimicRoom.value && tile is RoomTile && tile.uniqueRoom?.hasMimic == true) {
+            if (cheater && MapConfig.highlightMimicRoom.value && tile is RoomTile && tile.uniqueRoom?.hasMimic == true) {
                 color = color.lerp(MapConfig.colorMimic.value, 0.2)
             }
 
@@ -131,7 +126,7 @@ object MapRenderer: HudElement() {
 
             val xEven = x and 1 == 0
             val yEven = y and 1 == 0
-            val predicted = getPredictedTypes(tile, y * 11 + x, preview)
+            val predicted = getPredictedTypes(tile, y * 11 + x, preview, cheater)
 
             when {
                 xEven && yEven -> if (predicted != null) drawPredictedRoom(xOffset, yOffset, predicted)
@@ -146,14 +141,14 @@ object MapRenderer: HudElement() {
                 drawRoomCheckmark(tile, xOffset, yOffset)
             }
         }
-        if (! preview) drawClassSplit(connectorSize)
+        if (! preview) drawClassSplit(connectorSize, cheater)
         // fork: Room Prediction draws over the unopened and unseen tiles, from what this map shows
-        MapPrediction.render(this)
+        if (! StreamerMode.active) MapPrediction.render(this)
     }
 
     // fork: outline of the rooms DungeonTree.classSplit gives your class: a 1px edge wherever the next cell is outside it.
-    private fun GuiGraphicsExtractor.drawClassSplit(connectorSize: Int) {
-        if (! MapConfig.dungeonMapCheater.value || ! MapConfig.classSplitHighlight.value) return
+    private fun GuiGraphicsExtractor.drawClassSplit(connectorSize: Int, cheater: Boolean) {
+        if (! cheater || ! MapConfig.classSplitHighlight.value) return
         val cls = DungeonListener.thePlayer?.clazz ?: return
         val split = DungeonTree.classSplit(cls, DungeonTree.bloodOpened()) ?: return
         fun inSplit(x: Int, y: Int) = x in 0 .. 10 && y in 0 .. 10 && split[y * 11 + x]
@@ -172,8 +167,8 @@ object MapRenderer: HudElement() {
         }
     }
 
-    private fun getPredictedTypes(tile: Tile, index: Int, preview: Boolean): List<RoomType>? {
-        if (! MapConfig.predictRooms.value || MapConfig.dungeonMapCheater.value) return null
+    private fun getPredictedTypes(tile: Tile, index: Int, preview: Boolean, cheater: Boolean): List<RoomType>? {
+        if (! MapConfig.predictRooms.value || cheater) return null
         if (tile !is RoomTile || tile.state != RoomState.UNOPENED) return null
         if (preview) return MapPreview.predictions[index]
         return SpecialColumn.predict(index)
@@ -217,7 +212,7 @@ object MapRenderer: HudElement() {
         pose().popMatrix()
     }
 
-    private fun GuiGraphicsExtractor.renderText(rooms: Collection<UniqueRoom>, connectorSize: Int, halfRoomSize: Int, preview: Boolean) {
+    private fun GuiGraphicsExtractor.renderText(rooms: Collection<UniqueRoom>, connectorSize: Int, halfRoomSize: Int, preview: Boolean, cheater: Boolean) {
         val roomSize = MapUtils.mapRoomSize.toFloat()
         val gapSize = connectorSize.toFloat()
         val halfRoom = halfRoomSize.toFloat()
@@ -229,9 +224,9 @@ object MapRenderer: HudElement() {
             val unopenedTile = unq.tiles.find { ! it.isSeparator && it.state == RoomState.UNOPENED }
             val roomTile = unq.mainRoom
 
-            if (! MapConfig.dungeonMapCheater.value && unopenedTile != null) {
+            if (! cheater && unopenedTile != null) {
                 val (row, column) = unopenedTile.getGridPos()
-                if (getPredictedTypes(unopenedTile, row * 11 + column, preview) != null) return@forEach
+                if (getPredictedTypes(unopenedTile, row * 11 + column, preview, cheater) != null) return@forEach
 
                 val xOffset = (column shr 1) * (MapUtils.mapRoomSize + connectorSize)
                 val yOffset = (row shr 1) * (MapUtils.mapRoomSize + connectorSize)
@@ -240,7 +235,7 @@ object MapRenderer: HudElement() {
             }
 
             if (unq.data.type.equalsOneOf(RoomType.ENTRANCE, RoomType.FAIRY)) return@forEach
-            if (! MapConfig.dungeonMapCheater.value && roomTile.state == RoomState.UNDISCOVERED) return@forEach
+            if (! cheater && roomTile.state == RoomState.UNDISCOVERED) return@forEach
 
             val checkPos = unq.getCheckmarkPosition()
             val cX = (checkPos.first / 2f) * fullCellSize + halfRoom

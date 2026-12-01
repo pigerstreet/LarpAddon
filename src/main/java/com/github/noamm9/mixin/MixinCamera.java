@@ -1,5 +1,7 @@
 package com.github.noamm9.mixin;
 
+import com.github.noamm9.streamer.StreamerMode;
+
 
 import com.github.noamm9.NoammAddons;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -20,7 +22,7 @@ import static com.github.noamm9.features.impl.misc.Camera.*;
 public abstract class MixinCamera {
     @Redirect(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
     private double setCameraDistance(LivingEntity instance, Holder<Attribute> attribute) {
-        if (INSTANCE.enabled && getCustomCameraDistance().getValue()) {
+        if (INSTANCE.enabled && ! StreamerMode.blocked() && getCustomCameraDistance().getValue()) {
             return getCameraDistance().getValue().doubleValue();
         }
 
@@ -34,7 +36,7 @@ public abstract class MixinCamera {
 
     @Inject(method = "getMaxZoom", at = @At("HEAD"), cancellable = true)
     private void onGetMaxZoom(float cameraDist, CallbackInfoReturnable<Float> cir) {
-        if (INSTANCE.enabled && getNoCameraClip().getValue()) {
+        if (INSTANCE.enabled && ! StreamerMode.blocked() && getNoCameraClip().getValue()) {
             cir.setReturnValue(cameraDist);
         }
     }
@@ -42,12 +44,12 @@ public abstract class MixinCamera {
     //#if CHEAT
     @Inject(method = "calculateFov", at = @At(value = "RETURN"), cancellable = true)
     private void calculateFovHook(float partialTicks, CallbackInfoReturnable<Float> cir) {
-        cir.setReturnValue(INSTANCE.enabled && getCustomFOV().getValue() ? cir.getReturnValue() * noammaddons$getFOVRatio() : cir.getReturnValue());
+        cir.setReturnValue(INSTANCE.enabled && ! StreamerMode.blocked() && getCustomFOV().getValue() ? cir.getReturnValue() * noammaddons$getFOVRatio() : cir.getReturnValue());
     }
 
     @ModifyExpressionValue(method = "createProjectionMatrixForCulling", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F"))
     private float modifyProjectionFov(float original) {
-        return INSTANCE.enabled && getCustomFOV().getValue() ? original * noammaddons$getFOVRatio() : original;
+        return INSTANCE.enabled && ! StreamerMode.blocked() && getCustomFOV().getValue() ? original * noammaddons$getFOVRatio() : original;
     }
 
     @Unique

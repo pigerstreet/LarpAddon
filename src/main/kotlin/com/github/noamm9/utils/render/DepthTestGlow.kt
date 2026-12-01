@@ -2,6 +2,7 @@ package com.github.noamm9.utils.render
 
 import com.github.noamm9.NoammAddons
 import com.github.noamm9.compat.*
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.interfaces.IGlowingEntity
 import com.github.noamm9.mixin.*
 import net.minecraft.client.renderer.RenderPipelines
@@ -21,7 +22,7 @@ object DepthTestGlow {
     private val variants = IdentityHashMap<RenderType, RenderType>()
 
     @JvmStatic
-    fun shouldDepthTest(entity: Entity) = ! NoammAddons.isCheat && (entity as IGlowingEntity).`noammaddons$isGlowing`() && ! entity.isCurrentlyGlowing
+    fun shouldDepthTest(entity: Entity) = ! StreamerMode.cheatVisual && (entity as IGlowingEntity).`noammaddons$isGlowing`() && ! entity.isCurrentlyGlowing
 
     @JvmStatic fun tag(color: Int) = color and 0xFFFFFF or (TAG shl 24)
     @JvmStatic fun isTagged(color: Int) = color ushr 24 == TAG

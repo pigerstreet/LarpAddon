@@ -11,6 +11,7 @@ import com.github.noamm9.event.impl.RenderWorldEvent
 import com.github.noamm9.event.impl.TickEvent
 import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.render.world.Render3D.renderBox
 import net.minecraft.network.protocol.Packet
@@ -93,7 +94,7 @@ object PvpBlink: Feature("Desyncs your connection to eat knockback or spoof posi
 
         register<RenderWorldEvent> {
             if (mc.singleplayerServer != null) return@register
-            if (isBlinking) {
+            if (isBlinking) StreamerMode.divert {
                 event.ctx.renderBox(ServerPlayer.x, ServerPlayer.y, ServerPlayer.z, 0.6, 1.8, Color.RED.withAlpha(100))
             }
         }

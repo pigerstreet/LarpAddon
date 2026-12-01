@@ -6,6 +6,7 @@ import com.github.noamm9.event.impl.ActionBarMessageEvent;
 import com.github.noamm9.event.impl.RenderOverlayEvent;
 import com.github.noamm9.features.impl.general.ItemOverlays;
 import com.github.noamm9.features.impl.general.ItemRarityFeature;
+import com.github.noamm9.streamer.StreamerMode;
 import com.github.noamm9.features.impl.misc.Camera;
 import com.github.noamm9.features.impl.misc.Tweaks;
 import com.github.noamm9.features.impl.visual.*;
@@ -98,7 +99,7 @@ public abstract class MixinGui {
     //#if CHEAT
     @Inject(method = "extractConfusionOverlay", at = @At("HEAD"), cancellable = true)
     public void onRenderConfusionOverlay(GuiGraphicsExtractor graphics, float strength, CallbackInfo ci) {
-        if (Camera.INSTANCE.enabled && Camera.getDisableNausea().getValue()) ci.cancel();
+        if (Camera.INSTANCE.enabled && ! StreamerMode.blocked() && Camera.getDisableNausea().getValue()) ci.cancel();
     }
     //#endif
 

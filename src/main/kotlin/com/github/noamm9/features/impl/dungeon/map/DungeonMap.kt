@@ -4,6 +4,7 @@ import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
 import com.github.noamm9.features.IFeatureWindow
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.*
 import com.github.noamm9.utils.dungeons.enums.SecretType
 import com.github.noamm9.utils.dungeons.map.core.*
@@ -23,7 +24,7 @@ object DungeonMap: Feature(), IFeatureWindow {
             if (! LocationUtils.inDungeon || LocationUtils.inBoss) return@register
 
             val mimicRoom = DungeonScanner.mimicRoom
-            if (MapConfig.mimicEsp.value && ! ScoreTracker.mimicKilled && mimicRoom != null) {
+            if (MapConfig.mimicEsp.value && ! ScoreTracker.mimicKilled && mimicRoom != null) StreamerMode.divert {
                 for (chestPos in mimicRoom.trappedChestPositions) {
                     if (! WorldUtils.getStateAt(chestPos).`is`(Blocks.TRAPPED_CHEST)) continue
                     if (mimicRoom.secretCoords[SecretType.CHEST]?.any { it == chestPos } != true) continue

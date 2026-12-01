@@ -1,5 +1,6 @@
 package com.github.noamm9.mixin;
 
+import com.github.noamm9.streamer.StreamerMode;
 import com.github.noamm9.features.impl.misc.Camera;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -15,8 +16,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import org.joml.Matrix4f;
 
 @Mixin(GameRenderer.class)
 public class MixinGameRenderer {
@@ -30,9 +34,17 @@ public class MixinGameRenderer {
     //#if CHEAT
     @ModifyVariable(method = "renderLevel", at = @At("STORE"), name = "nauseaIntensity")
     public float zeroNauseaIntensity(float nauseaIntensity) {
-        return Camera.INSTANCE.enabled && Camera.getDisableNausea().getValue() ? 0F : nauseaIntensity;
+        return Camera.INSTANCE.enabled && ! StreamerMode.blocked() && Camera.getDisableNausea().getValue() ? 0F : nauseaIntensity;
     }
     //#endif
+
+    /// fork: stream mode. The level projection is camera projection * view bob; the overlay needs the real matrix to
+    /// place the diverted world visuals exactly where the game would have drawn them.
+    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
+    private Matrix4f noammaddons$captureLevelProjection(Matrix4f projection) {
+        StreamerMode.captureLevelProjection(projection);
+        return projection;
+    }
 
     // GETFIELD only: renderLevel also writes this field (it copies Options.bobView into the render state)
     @ModifyExpressionValue(method = {"renderLevel", "renderItemInHand"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;bobView:Z", opcode = Opcodes.GETFIELD))

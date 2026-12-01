@@ -7,6 +7,7 @@ import com.github.noamm9.event.impl.CheckEntityGlowEvent
 import com.github.noamm9.event.impl.RenderWorldEvent
 import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.interfaces.IGlowingEntity
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.equalsOneOf
@@ -41,7 +42,7 @@ object Box3D: Feature(
             val outline = mode.value.equalsOneOf(0, 2)
             val fill = mode.value.equalsOneOf(1, 2)
             val phase = run {
-                phase.value
+                phase.value && ! StreamerMode.blocked()
             }
 
             if (! outline && ! fill) return@register

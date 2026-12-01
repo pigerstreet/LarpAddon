@@ -12,6 +12,7 @@ import com.github.noamm9.utils.dungeons.enums.SecretType
 import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.utils.render.world.RenderBatcher
 import com.github.noamm9.utils.render.world.RenderContext
+import com.github.noamm9.streamer.StreamerCapture
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.*
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -35,8 +36,11 @@ object EventDispatcher: ISelfInit, Shortcuts {
 
     override fun init() {
         LevelRenderEvents.COLLECT_SUBMITS.register { context ->
-            EventBus.post(RenderWorldEvent(RenderContext(context)))
+            val renderContext = RenderContext(context)
+            StreamerCapture.beginFrame()
+            EventBus.post(RenderWorldEvent(renderContext))
             RenderBatcher.flush(context.submitNodeCollector())
+            StreamerCapture.endFrame(renderContext)
         }
 
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> EventBus.post(WorldChangeEvent) }

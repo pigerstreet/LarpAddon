@@ -1,6 +1,7 @@
 package com.github.noamm9.mixin;
 
 import com.github.noamm9.features.impl.dev.Box3D;
+import com.github.noamm9.features.impl.dungeon.HiddenMobs;
 import com.github.noamm9.features.impl.misc.Camera;
 import com.github.noamm9.interfaces.IGlowingEntity;
 import net.minecraft.util.Mth;
@@ -32,6 +33,12 @@ public abstract class MixinEntity implements IGlowingEntity {
         if (noammaddons$isGlowing() && !Box3D.INSTANCE.enabled) {
             cir.setReturnValue(noammaddons$glowColor().getRGB());
         }
+    }
+
+    /// fork: stream mode hides the mobs HiddenMobs revealed, without touching the entity's real flag.
+    @Inject(method = "isInvisible", at = @At("HEAD"), cancellable = true)
+    private void noammaddons$hideWhileStreaming(CallbackInfoReturnable<Boolean> cir) {
+        if (HiddenMobs.isStreamerHidden((Entity) (Object) this)) cir.setReturnValue(true);
     }
 
     /**

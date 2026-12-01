@@ -16,6 +16,7 @@ import com.github.noamm9.utils.dungeons.map.utils.ScanUtils
 import com.github.noamm9.utils.equalsOneOf
 import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.utils.render.RenderHelper.width
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.render.world.Render3D.renderBoxBounds
 import com.github.noamm9.utils.render.world.Render3D.renderString
 import net.minecraft.ChatFormatting
@@ -68,22 +69,22 @@ object DoorESP: Feature(
             val currentRoom = ScanUtils.currentRoom
             if (! brDoors.value && currentRoom == null) return@register
 
-            val hideUndiscovered = DungeonMap.enabled && ! MapConfig.dungeonMapCheater.value
-            val hideBrDoors = ! MapConfig.dungeonMapCheater.value || (DungeonListener.dungeonStarted && ! highlightAllDoors.value)
+            val hideUndiscovered = DungeonMap.enabled && ! StreamerMode.mapCheater
+            val hideBrDoors = ! StreamerMode.mapCheater || (DungeonListener.dungeonStarted && ! highlightAllDoors.value)
             val showText = roomName.value || roomSecrets.value
             val outline = mode.value != 1
             val fill = mode.value != 0
 
             for (tile in DungeonScanner.doorTiles) {
                 if (tile.type == DoorType.ENTRANCE) continue
-                val isFairy = (NoammAddons.isCheat || ScanUtils.currentRoom?.name == "Fairy") && DungeonTree.isFairy(tile)
+                val isFairy = (StreamerMode.cheatVisual || ScanUtils.currentRoom?.name == "Fairy") && DungeonTree.isFairy(tile)
 
                 if (! tile.opened && tile.type.equalsOneOf(DoorType.BLOOD, DoorType.WITHER)) {
                     if (! brDoors.value) continue
                     if (hideBrDoors && tile.state == RoomState.UNDISCOVERED && ! isFairy) continue
 
                     val color = when {
-                        NoammAddons.isCheat && DungeonTree.isFairyEntrance(tile) -> fairyDoorColor
+                        StreamerMode.cheatVisual && DungeonTree.isFairyEntrance(tile) -> fairyDoorColor
                         tile.type.keys > 0 -> doorKeyColor
                         else -> doorNoKeyColor
                     }

@@ -7,6 +7,7 @@ import com.github.noamm9.event.impl.*
 import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.features.Feature
 import com.github.noamm9.features.impl.floor7.terminals.impl.*
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.features.impl.floor7.terminals.sim.TerminalSimScreen
 import com.github.noamm9.mixin.IAbstractContainerScreen
 import com.github.noamm9.ui.utils.Resolution
@@ -50,7 +51,7 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
         hudElement(
             "AutoTerminal - FakeInvWalk",
             centered = { true },
-            enabled = { invwalk.value },
+            enabled = { invwalk.value && ! StreamerMode.active },
             shouldDraw = { currentHandler?.enabled() == true }
         ) { ctx, e ->
             val handler = if (e) NumberTerminal else currentHandler !!
@@ -68,6 +69,18 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
             x = Resolution.width / 2
             y = Resolution.height / 2 - Resolution.height / 10
             scale = 3f
+        }
+
+        /// fork: stream mode. The game window hides this HUD; the overlay keeps drawing it from the same state.
+        StreamerMode.registerHud("AutoTerminal - FakeInvWalk") {
+            if (! enabled || ! invwalk.value) return@registerHud emptyList()
+            val handler = currentHandler?.takeIf { it.enabled() } ?: return@registerHud emptyList()
+            val maxClicks = handler.maxClicks() ?: 0
+            val completed = handler.completedClicks()
+            val title = "§3In Terminal (${handler.displayName})"
+            if (maxClicks <= 0) return@registerHud listOf(title)
+            val progress = "§b[${completed.coerceIn(0, maxClicks)}/$maxClicks]${handler.progressSuffix()}"
+            listOf(title, progress)
         }
 
         register<TerminalEvent.SlotUpdate> {

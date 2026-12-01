@@ -1,6 +1,7 @@
 package com.github.noamm9.mixin;
 
 import com.github.noamm9.NoammAddons;
+import com.github.noamm9.streamer.StreamerMode;
 import com.github.noamm9.features.impl.misc.BlockOverlay;
 import com.github.noamm9.utils.render.world.RenderBatcher;
 import com.github.noamm9.utils.render.world.RenderContext;
@@ -36,7 +37,7 @@ public class MixinLevelRenderer {
         )
     )
     private void copyWorldDepthToOutline(CallbackInfo ci) {
-        if (NoammAddons.isCheat) return;
+        if (NoammAddons.isCheat && ! StreamerMode.blocked()) return;
         // lunar client creates outline target without a depth texture, FUCK LUNAR CLIENT
         if (entityOutlineTarget.getDepthTexture() == null) return;
         entityOutlineTarget.copyDepthFrom(gameRenderer.mainRenderTarget());
@@ -58,7 +59,7 @@ public class MixinLevelRenderer {
         index = 3
     )
     private GpuTextureView bindWorldDepthToOutline(GpuTextureView depth) {
-        if (NoammAddons.isCheat) return depth;
+        if (NoammAddons.isCheat && ! StreamerMode.blocked()) return depth;
         return gameRenderer.mainRenderTarget().getDepthTextureView();
     }
     //?}

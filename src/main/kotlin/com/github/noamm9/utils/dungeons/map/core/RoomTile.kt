@@ -18,8 +18,6 @@ class RoomTile(override val x: Int, override val z: Int, var data: RoomData): Ti
         if (uniqueRoom?.mainRoom != this) return@observable
         if (oldValue == newValue) return@observable
         if (data.name == "Unknown") return@observable
-        if (MapConfig.dungeonMapCheater.value && oldValue == RoomState.UNOPENED && newValue == RoomState.UNDISCOVERED) return@observable
-        if (MapConfig.dungeonMapCheater.value && newValue == RoomState.UNOPENED && oldValue == RoomState.UNDISCOVERED) return@observable
 
         val roomPlayers = DungeonListener.dungeonTeammates.filter {
             val pos = if (it.entity != null && it.entity == mc.player) mc.player?.position()

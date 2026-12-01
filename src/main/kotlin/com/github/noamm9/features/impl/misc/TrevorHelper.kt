@@ -3,6 +3,7 @@ package com.github.noamm9.features.impl.misc
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.init.NetworkLoop
 import com.github.noamm9.utils.*
 import com.github.noamm9.utils.ColorUtils.withAlpha
@@ -84,6 +85,7 @@ object TrevorHelper: Feature("Helper features for Trevor the Trapper on the Farm
             val area = mobArea ?: return@register
             val rarity = mobRarity ?: return@register
 
+            StreamerMode.divert {
             for (entity in level.entitiesForRendering()) {
                 val living = entity as? LivingEntity ?: continue
                 if (! living.isTrevorAnimal()) continue
@@ -100,9 +102,10 @@ object TrevorHelper: Feature("Helper features for Trevor the Trapper on the Farm
                 if (espTracer.value) event.ctx.renderTracer(living.renderVec.add(0.0, living.bbHeight / 2.0, 0.0), rarity.color.value)
             }
 
-            if (area.pos.distSqr(player.blockPosition()) < 4000) return@register
+            if (area.pos.distSqr(player.blockPosition()) < 4000) return@divert
             event.ctx.renderBlock(area.pos, rarity.color.value, rarity.color.value, outline = true, fill = true, phase = true)
             event.ctx.renderString(area.location.lowercase().uppercaseFirst(), area.pos.x, area.pos.y + 4, area.pos.z, scale = 9, phase = true, color = rarity.color.value)
+            }
         }
 
         register<ChatMessageEvent> {

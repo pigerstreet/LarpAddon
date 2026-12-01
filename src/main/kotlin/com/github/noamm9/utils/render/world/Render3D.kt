@@ -2,6 +2,7 @@ package com.github.noamm9.utils.render.world
 
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.compat.rotateCompat
+import com.github.noamm9.streamer.StreamerCapture
 import com.github.noamm9.utils.ChatUtils.addColor
 import com.github.noamm9.utils.NumbersUtils.times
 import com.github.noamm9.utils.render.Render2D.visualOrder
@@ -261,6 +262,7 @@ object Render3D {
         scale: Number = 1f,
         phase: Boolean = false
     ) {
+        if (StreamerCapture.captureText(text, x.toFloat(), y.toFloat(), z.toFloat(), (color.alpha shl 24) or color.rgb, scale.toFloat())) return
         val dx = (x.toDouble() - camera.pos.x).toFloat()
         val dy = (y.toDouble() - camera.pos.y).toFloat()
         val dz = (z.toDouble() - camera.pos.z).toFloat()
@@ -296,6 +298,7 @@ object Render3D {
         scale: Number = 1f,
         phase: Boolean = false
     ) {
+        if (StreamerCapture.captureText(component.string, x.toFloat(), y.toFloat(), z.toFloat(), (color.alpha shl 24) or color.rgb, scale.toFloat())) return
         val dx = (x.toDouble() - camera.pos.x).toFloat()
         val dy = (y.toDouble() - camera.pos.y).toFloat()
         val dz = (z.toDouble() - camera.pos.z).toFloat()

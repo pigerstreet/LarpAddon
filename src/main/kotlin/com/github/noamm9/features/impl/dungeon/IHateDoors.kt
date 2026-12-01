@@ -5,6 +5,7 @@ import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
 import com.github.noamm9.utils.WorldUtils
 import com.github.noamm9.utils.dungeons.map.core.DoorTile
 import com.github.noamm9.utils.dungeons.map.core.DoorType
@@ -62,6 +63,10 @@ object IHateDoors: Feature("Visually replaces dungeon doors with glass.") {
         updateRenderStates()
     }
 
+    /// fork: stream mode flip. Rebuilds the glass map; a changed map re-meshes the door columns, so the
+    /// glass appears or vanishes immediately instead of waiting for the next dungeon entry.
+    fun onStreamerModeChanged() = updateRenderStates()
+
     val checker = EventBus.listener<MainThreadPacketReceivedEvent.Pre> {
         if (event.packet !is ClientboundPlayerPositionPacket) return@listener
         val pos = mc.level?.respawnData?.pos() ?: return@listener
@@ -71,7 +76,7 @@ object IHateDoors: Feature("Visually replaces dungeon doors with glass.") {
     }
 
     private fun updateRenderStates() {
-        val next = if (enabled) buildMap {
+        val next = if (enabled && ! StreamerMode.blocked()) buildMap {
             for (type in DoorType.entries) type.getGlass()?.let { put(type.source, it) }
         }
         else emptyMap()

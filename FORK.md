@@ -1495,3 +1495,44 @@ overlays keep their previous inventory-only scope. Owner request, 2026-12-01.
 Notes for when this conflicts: keep the `bowUltimate` setting, `drawBowUltimate` / `ultimateAbbreviation`, and the one
 line in `MixinGui` before the `ItemRarityFeature` block. engineerClient may add this upstream; if it ships an
 equivalent, delete all three and take theirs, unless this abbreviation set is the one wanted.
+
+## Stream Mode: hide the cheat-only visuals from capture, keep them on screen
+
+Owner request, 2026-12-02: while streaming (OBS, Discord, recordings), OBS must not see the cheat-only visuals, but
+they must stay visible on the owner's screen, and the dungeon map must look like the legit map to viewers. Owner:
+"make sure this is in the legit jar too", so the feature is compiled into BOTH jars (it is not behind `//#if CHEAT`).
+
+`com.github.noamm9.streamer.StreamerMode` holds `@JvmField @Volatile active`, `cheatVisual` (`isCheat && !active`),
+`blocked()` and `mapCheater` (`MapConfig.dungeonMapCheater && !active`). Everything it does is render-time state: no
+setting is written, so turning Stream Mode off restores exactly what was on. `Streamer` (Misc page) owns F9 (toggle)
+and F10 (panic).
+
+- **Hidden from the game window, redrawn in a capture-excluded overlay:** the cheat map (`streamer/OverlayMap.kt`, a
+  Java2D build of `MapRenderer`'s cheater view), Mimic ESP (`DungeonMap`), PvP Blink (`PvpBlink`), TrevorHelper, the
+  Fake InvWalk HUD (`AutoTerminal`) and the Dagger HUD (`BlazeDaggerHUD`). World draws run inside
+  `StreamerMode.divert { }` (a thread-local routing flag makes `RenderBatcher` and `Render3D.renderString` capture
+  instead of submit); the HUDs register their text with `StreamerMode.registerHud(name) { lines }` and their
+  `hudElement` gets `enabled = { ! StreamerMode.active }`.
+- **The overlay window:** `streamer/NativeWin32.java` (FFM, JDK 25, no JNA or native binaries) creates a layered,
+  click-through, non-activating, always-on-top tool window over the game's client area and sets
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`; `OverlayWindow.java` paints it from an immutable
+  `OverlaySnapshot` on its own thread; `OverlayRenderer.kt` projects the captured world geometry with the frame's
+  projection * view-rotation matrices and draws the 2D ops. If the window cannot be created or excluded, Stream Mode
+  refuses to enable. OBS Game Capture (specific window) never captures another window; display capture relies on the
+  display-affinity flag.
+- **The map:** `StreamerMode.mapCheater` is the effective flag for the game window. `MapRenderer`'s private helpers
+  take a `cheater` parameter, `applyCheater()` no longer mutates tile states, and `RoomTile` no longer suppresses the
+  UNOPENED <-> UNDISCOVERED transitions, so the model keeps the server's states and the overlay can draw the cheater
+  view while the game window draws the legit map. `DoorESP` reads the same flag for `hideUndiscovered`/`hideBrDoors`.
+- **Render-time auto-off (all return on toggle-off):** `HiddenMobs` (a read-side `Entity.isInvisible` injection plus
+  the `revealed` set), `IHateDoors` (the glass map is rebuilt on the flip and the doors re-meshed), `IHateDiorite`
+  (records the replaced blocks and restores them while streaming), Camera Clip / Custom Camera Distance / Custom FOV /
+  Disable Blindness / Disable Nausea, `Box3D` Phase, `BloodCamp`'s phase arguments, `DoorESP`'s fairy branches,
+  `MixinLevelRenderer`'s outline-depth copy and `DepthTestGlow.shouldDepthTest`.
+
+Notes for when this conflicts: every gate is one extra conjunct (`StreamerMode.blocked()` or `cheatVisual`) in an
+existing condition; `BloodCamp`'s `NoammAddons` import becomes `StreamerMode`; the map helpers' `cheater` parameter
+and the `UNOPENED` tint must be re-applied if upstream rewrites `MapRenderer`; `HiddenMobs.revealed` and the
+`isInvisible` injection are the only new structures. Deliberately NOT hidden (not visual overlays, or shown because
+upstream's legit build shows them): hitbox/shape mixins, ZeroPingCamera, DebugHUD, the ClickGUI and other screens, and
+every HUD except the two listed.
