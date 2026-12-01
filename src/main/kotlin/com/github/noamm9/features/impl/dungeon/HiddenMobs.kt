@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.dungeon
 
-//#if CHEAT
-
 import com.github.noamm9.compat.Enderman
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
@@ -37,4 +35,3 @@ object HiddenMobs: Feature("Reveals invisible mobs in dungeons.") {
         }
     }
 }
-//#endif

@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.dungeon
 
-//#if CHEAT
-
 import com.github.noamm9.config.types.DropdownSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.EventBus
@@ -158,4 +156,3 @@ object IHateDoors: Feature("Visually replaces dungeon doors with glass.") {
         }
     }
 }
-//#endif

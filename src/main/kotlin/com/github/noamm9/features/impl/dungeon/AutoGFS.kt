@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.dungeon
 
-//#if CHEAT
-
 import com.github.noamm9.config.types.SliderSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.EventBus
@@ -132,4 +130,3 @@ object AutoGFS: Feature("Automatically refills dungeon items from your sacks usi
 
     private data class RefillEntry(val current: Int, val max: Int, val gfsName: String, val enabled: Boolean)
 }
-//#endif

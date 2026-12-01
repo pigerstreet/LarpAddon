@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.floor7
 
-//#if CHEAT
-
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
 import com.github.noamm9.event.impl.TickEvent
 import com.github.noamm9.features.Feature
@@ -69,4 +67,3 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
 
     private const val RESCAN_MS = 5_000L
 }
-//#endif

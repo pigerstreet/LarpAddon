@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.misc
 
-//#if CHEAT
-
 import com.github.noamm9.config.types.SliderSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.*
@@ -143,4 +141,3 @@ object ZeroPingCamera: Feature("Places your camera at the place you will be tele
 
     private fun getInfo(stack: ItemStack?) = TeleportUtils.getInfo(stack)?.takeIf { it.type.isEnabled() }
 }
-//#endif

@@ -1,7 +1,5 @@
 package com.github.noamm9.features.impl.misc
 
-//#if CHEAT
-
 import com.github.noamm9.compat.isKeyDown
 import com.github.noamm9.features.Feature
 import com.mojang.blaze3d.platform.InputConstants
@@ -72,4 +70,3 @@ object SnappyTappy: Feature("Prevents standing still when pressing opposing dire
         }
     }
 }
-//#endif
