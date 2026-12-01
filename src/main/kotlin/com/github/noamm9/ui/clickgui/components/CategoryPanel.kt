@@ -1,4 +1,4 @@
-package com.github.noamm9.ui.clickgui.components
+﻿package com.github.noamm9.ui.clickgui.components
 
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.features.*
@@ -28,7 +28,7 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
         private val hoverColor = Color(255, 255, 255, 30)
     }
 
-    private val features = FeatureManager.getFeaturesByCategory(category)
+    private val features = FeatureManager.getFeaturesByCategory(category).filterNot { com.github.noamm9.features.impl.misc.QuietMenu.hides(it) }
     private var sorted: Collection<Feature> = emptyList()
     private var cq: String? = null
     private var lc = - 1

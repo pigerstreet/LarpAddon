@@ -1,0 +1,111 @@
+﻿package com.github.noamm9.features.impl.misc
+
+import com.github.noamm9.NoammAddons
+import com.github.noamm9.config.types.ToggleSetting
+import com.github.noamm9.event.EventBus.register
+import com.github.noamm9.event.impl.TickEvent
+import com.github.noamm9.features.Feature
+import com.github.noamm9.features.FeatureManager
+import com.github.noamm9.init.types.ISelfInit
+
+/**
+ * fork: the strict (legit) build's quiet menu.
+ *
+ * The strict jar keeps the client-side cheats the owner wants - Box ESP, the cheater map, the glass doors, Hidden
+ * Mobs and so on - but none of them should be on screen when he shares his game. So this hides their ClickGui
+ * entries and their settings from their own pages, and puts one innocuous toggle for each on the Camera page.
+ *
+ * Nothing is hidden in the cheat jar: every method here returns immediately when `NoammAddons.isCheat` is true.
+ * Settings are found by jsonName through the public `configSettings`, so no feature source has to change to be
+ * listed here, and a rename shows up as a missing entry rather than a silent failure.
+ */
+object QuietMenu: ISelfInit {
+    /** Feature class names whose ClickGui entry is hidden. The features themselves still run. */
+    private val hiddenFeatures = setOf(
+        "AutoGFS", "TrevorHelper", "HiddenMobs", "IHateDoors", "IHateDiorite",
+        "LavaToWater", "SnappyTappy", "ZeroPingCamera"
+    )
+
+    /**
+     * What the Camera page offers instead. `setting` null means the whole feature's on/off switch; otherwise the
+     * named setting of that feature, which is hidden from its own page and mirrored here.
+     */
+    private val entries = listOf(
+        Entry("Auto Refill", "AutoGFS", null),
+        Entry("Animal Helper", "TrevorHelper", null),
+        Entry("Helper Accept", "TrevorHelper", "Auto accept"),
+        Entry("Helper Call", "TrevorHelper", "Auto call"),
+        Entry("Show Invisible Mobs", "HiddenMobs", null),
+        Entry("Glass Doors", "IHateDoors", null),
+        Entry("Glass Pillars", "IHateDiorite", null),
+        Entry("Clear Lava", "LavaToWater", null),
+        Entry("Smooth Keys", "SnappyTappy", null),
+        Entry("Camera Prediction", "ZeroPingCamera", null),
+        Entry("Box ESP", "StarMobESP", "Box ESP"),
+        Entry("Full Map", "MapConfig", "Cheater Map"),
+        Entry("Split Outline", "MapConfig", "Class Split Highlight"),
+        Entry("Chest Highlight", "MapConfig", "Mimic ESP"),
+        Entry("Click Through", "PlayerOpacity", "Click Through"),
+        Entry("Auto Draft", "ArchitectDraft", "Auto Draft"),
+        Entry("Auto Dialogue", "ChatFeatures", "Auto dialogue")
+    )
+
+    private var applied = false
+
+    /** true when [feature]'s ClickGui entry must be skipped. Called from the category panel. */
+    fun hides(feature: Feature) = ! NoammAddons.isCheat && feature::class.java.simpleName in hiddenFeatures
+
+    override fun init() {
+        if (NoammAddons.isCheat) return
+        // features are registered after the self-inits, so the first tick is the earliest the list is complete
+        register<TickEvent.Start> { apply(); sync() }
+    }
+
+    private fun apply() {
+        if (applied) return
+        val camera = FeatureManager.features.find { it::class.java.simpleName == "Camera" } ?: return
+        applied = true
+
+        for (entry in entries) {
+            val feature = FeatureManager.features.find { it::class.java.simpleName == entry.owner } ?: continue
+            entry.feature = feature
+
+            if (entry.setting == null) {
+                val mirror = ToggleSetting(entry.label, feature.enabled).section("Strict")
+                mirror.changeListener = { wanted ->
+                    if (feature.enabled != wanted) {
+                        feature.enabled = wanted
+                        if (wanted) feature.onEnable() else feature.onDisable()
+                    }
+                }
+                camera.configSettings.add(mirror)
+                entry.mirror = mirror
+                continue
+            }
+
+            val real = feature.configSettings.find { it.jsonName == entry.setting } as? ToggleSetting ?: continue
+            real.visibility = { false }
+
+            val mirror = ToggleSetting(entry.label, real.value).section("Strict")
+            mirror.changeListener = { wanted -> if (real.value != wanted) real.value = wanted }
+            camera.configSettings.add(mirror)
+            entry.mirror = mirror
+            entry.real = real
+        }
+    }
+
+    /** the real setting stays authoritative: a config load can never leave a mirror and its target disagreeing */
+    private fun sync() {
+        for (entry in entries) {
+            val mirror = entry.mirror ?: continue
+            val current = entry.real?.value ?: entry.feature?.enabled ?: continue
+            if (mirror.value != current) mirror.value = current
+        }
+    }
+
+    private class Entry(val label: String, val owner: String, val setting: String?) {
+        var feature: Feature? = null
+        var real: ToggleSetting? = null
+        var mirror: ToggleSetting? = null
+    }
+}
