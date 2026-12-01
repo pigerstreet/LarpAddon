@@ -13,9 +13,11 @@ object LegitEntityVisibility: ISelfInit {
     private const val MAX_ENTRIES = 1024
     private const val TTL_MILLIS = 100L
 
-    private data class Entry(var visible: Boolean, var lastCheck: Long)
+    // written from the render thread and from EntityCulling's cull thread (the glow path), so both the map and
+    // the entry fields are concurrent-safe
+    private class Entry(@Volatile var visible: Boolean, @Volatile var lastCheck: Long)
 
-    private val cache = HashMap<Int, Entry>(256)
+    private val cache = java.util.concurrent.ConcurrentHashMap<Int, Entry>(256)
 
     override fun init() {
         EventBus.register<WorldChangeEvent> { cache.clear() }

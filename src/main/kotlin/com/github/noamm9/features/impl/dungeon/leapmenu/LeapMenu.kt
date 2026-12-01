@@ -182,6 +182,12 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
 
         register<ContainerEvent.MouseClick> {
             if (! event.screen.isLeapMenu()) return@register
+            // the close is deferred to the next key press in the legit jar, so a double click or a second box would
+            // otherwise send a second PICKUP into the same live menu
+            if (clicked) {
+                event.isCanceled = true
+                return@register
+            }
             if (LeapMenuApi.clickBlocked()) {
                 event.isCanceled = true
                 return@register

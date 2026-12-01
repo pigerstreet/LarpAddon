@@ -170,16 +170,19 @@ public abstract class MixinMinecraft {
         // already had; it additionally bounds the raycast to 128 blocks, memoises the answer for
         // 100ms per entity and invalidates on world change and entity unload. The placement is the
         // fork's and stays: this still runs only for an entity the event said should glow.
-        //!if ((canceled || wants) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
+        //!if (canceled) {
         //!    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
-        //!    // a cancelled glow is a box the feature draws itself, so the render thread must draw no outline and
-        //!    // EntityCulling's own thread must not cull the entity - a culled entity has no box behind a wall.
-        //!    // Anything else keeps upstream's legit answer: the glow is dropped and culling is left alone.
-        //!    return canceled ? ! ((Minecraft) (Object) this).isSameThread() : original;
+        //!    // a cancelled glow is a box the feature draws itself: the render thread draws no outline and
+        //!    // EntityCulling's thread must not cull it. Answered BEFORE the sight test on purpose - that test is a
+        //!    // chunk read plus a plain-HashMap write, and it would run on the cull thread for every boxed entity
+        //!    // while its answer is discarded.
+        //!    return ! ((Minecraft) (Object) this).isSameThread();
         //!}
-        // fork: same answer as the cheat branch above. Box ESP cancels the glow and draws its own boxes from
-        // entitiesForRendering(), and a bare `false` let EntityCulling drop the entity, so the box vanished too.
-        //!if (canceled) return ! ((Minecraft) (Object) this).isSameThread();
+        //!
+        //!if (wants && ! LegitEntityVisibility.isVisible(this.player, entity)) {
+        //!    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
+        //!    return original;
+        //!}
         //#endif
 
         glow.noammaddons$isGlowing(wants);

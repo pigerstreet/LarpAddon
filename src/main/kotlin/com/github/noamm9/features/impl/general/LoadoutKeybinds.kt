@@ -143,7 +143,10 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
                 val containerId = player.containerMenu.containerId
                 ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
                     val p = mc.player
-                    if (p != null && p.containerMenu.containerId == containerId) p.closeContainer()
+                    if (p == null || p.containerMenu.containerId != containerId) return@scheduledTask
+                    p.closeContainer()
+                    // armed only when our own close really went out: otherwise the next menu the player opens by hand
+                    // would be auto-closed a tick later with nothing having asked for it
                     ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
                     pendingAutoClose = true
                 }
