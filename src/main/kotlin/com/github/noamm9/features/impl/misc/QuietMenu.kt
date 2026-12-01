@@ -51,13 +51,20 @@ object QuietMenu: ISelfInit {
         Entry("Auto Dialogue", "ChatFeatures", "Auto dialogue")
     )
 
+    /**
+     * One innocuous master that puts the real settings back on their own pages so they can be edited in game.
+     * Leave it off when sharing the screen; the mirrors keep working either way.
+     */
+    private val advanced = ToggleSetting("Advanced settings", false).apply { section = "Strict" }
+    private val hiddenHolders = mutableListOf<ToggleSetting>()
+
     private var applied = false
 
     /** true when [feature]'s ClickGui entry must be skipped. Called from the category panel. */
     fun hides(feature: Feature): Boolean {
         if (NoammAddons.isCheat) return false
         apply()
-        return feature::class.java.simpleName in hiddenFeatures
+        return ! advanced.value && feature::class.java.simpleName in hiddenFeatures
     }
 
     override fun init() {
@@ -70,6 +77,11 @@ object QuietMenu: ISelfInit {
         if (applied) return
         val camera = FeatureManager.features.find { it::class.java.simpleName == "Camera" } ?: return
         applied = true
+
+        // one switch on the mirror page puts the real settings back on their own pages for editing, and takes them
+        // away again when it is turned off
+        advanced.changeListener = { _ -> hiddenHolders.forEach { it.visibility = { advanced.value } } }
+        camera.configSettings.add(advanced)
 
         for (entry in entries) {
             if (entry.setting == null) {
@@ -92,7 +104,8 @@ object QuietMenu: ISelfInit {
                     .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
                     .firstOrNull() ?: continue
             entry.real = real
-            real.visibility = { false }
+            real.visibility = { advanced.value }
+            hiddenHolders += real
 
             val mirror = mirror(entry.label, real.value)
             mirror.changeListener = { wanted -> if (real.value != wanted) real.value = wanted }
