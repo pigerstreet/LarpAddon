@@ -124,6 +124,9 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
 
         register<ScreenEvent.PreRender>(EventPriority.HIGH) {
             if (! invwalk.value) return@register
+            // fork: stream mode. The Fake InvWalk HUD is hidden by Stream Mode, not the terminal GUI, so viewers see
+            // a normal terminal screen instead of the owner standing at a terminal with nothing open.
+            if (StreamerMode.active) return@register
             val handler = currentHandler ?: return@register
             if (handler.enabled()) event.isCanceled = true
         }

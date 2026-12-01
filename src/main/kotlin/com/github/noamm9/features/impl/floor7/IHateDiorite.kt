@@ -80,7 +80,11 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
         scannedPhase = null
         rescanAt = 0L
         if (replaced.isEmpty()) return
-        for ((pos, state) in replaced) WorldUtils.setBlockAt(pos, state)
+        val glassStates = pillars.mapTo(HashSet()) { it.glass }
+        for ((pos, state) in replaced) {
+            // Only undo what this feature actually wrote: if the world moved on, the recorded original is stale.
+            if (WorldUtils.getStateAt(pos) in glassStates) WorldUtils.setBlockAt(pos, state)
+        }
         replaced.clear()
     }
 

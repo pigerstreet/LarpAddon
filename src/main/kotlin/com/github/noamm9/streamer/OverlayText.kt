@@ -12,6 +12,29 @@ object OverlayText {
         'c' to 0xFFFF5555.toInt(), 'd' to 0xFFFF55FF.toInt(), 'e' to 0xFFFFFF55.toInt(), 'f' to 0xFFFFFFFF.toInt()
     )
 
+    fun segments(line: String, default: Int = 0xFFFFFFFF.toInt()): List<Pair<String, Int>> {
+        // A caller passing a bare RGB int must not produce transparent glyphs.
+        var color = if ((default ushr 24) == 0) default or 0xFF000000.toInt() else default
+        val out = ArrayList<Pair<String, Int>>(4)
+        val current = StringBuilder(line.length)
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            if (c == '\u00a7' && i + 1 < line.length) {
+                if (current.isNotEmpty()) { out.add(current.toString() to color); current.setLength(0) }
+                val code = line[i + 1].lowercaseChar()
+                if (code == 'x') { i += 2; continue }
+                colors[code]?.let { color = it }
+                i += 2
+                continue
+            }
+            current.append(c)
+            i++
+        }
+        if (current.isNotEmpty()) out.add(current.toString() to color)
+        return out
+    }
+
     fun parse(line: String, default: Int = 0xFFFFFFFF.toInt()): Pair<String, Int> {
         // A caller passing a bare RGB int must not produce transparent glyphs.
         var color = if ((default ushr 24) == 0) default or 0xFF000000.toInt() else default

@@ -10,8 +10,8 @@ class DoorTile(override val x: Int, override val z: Int, var type: DoorType, pri
     val aabb = aabb(x - 1, 69, z - 1, x + 2, 73, z + 2)
     var opened = false
 
-    override fun getColor() = when {
-        state == RoomState.UNOPENED -> MapConfig.colorUnopenedDoor.value
+    override fun getColor(reveal: Boolean) = when {
+        state == RoomState.UNOPENED && ! reveal -> MapConfig.colorUnopenedDoor.value
         type == DoorType.BLOOD -> MapConfig.colorBloodDoor.value
         type == DoorType.ENTRANCE -> MapConfig.colorEntranceDoor.value
         (type == DoorType.WITHER || DungeonTree.isFairy(this)) -> {
@@ -23,7 +23,7 @@ class DoorTile(override val x: Int, override val z: Int, var type: DoorType, pri
             val coloredRooms = roomTiles.filter { it.data.type != RoomType.NORMAL }
             val roomTile = if (coloredRooms.size == 2) coloredRooms.find { it.data.type != RoomType.FAIRY }
             else coloredRooms.firstOrNull()
-            roomTile?.getColor() ?: MapConfig.colorRoomDoor.value
+            roomTile?.getColor(reveal) ?: MapConfig.colorRoomDoor.value
         }
     }
 

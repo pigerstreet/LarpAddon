@@ -332,9 +332,8 @@ public final class NativeWin32 {
                 if (memDC != null) {
                     int deletedDcShutdown = (int) DeleteDC.invokeExact(memDC);
                 }
-                if (screenDC != null) {
-                    int releasedShutdown = (int) ReleaseDC.invokeExact((MemorySegment) MemorySegment.NULL, screenDC);
-                }
+                // The screen DC is process-wide and was acquired on the paint thread; releasing it from another
+                // thread is not allowed, so it is left to process teardown (one handle for the session).
             } catch (Throwable ignored) {
             }
             dib = null;

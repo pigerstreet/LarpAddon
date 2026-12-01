@@ -175,36 +175,12 @@ object StreamerCapture {
             val centered = hud.centered()
 
             lines.forEachIndexed { index, line ->
-                val (clean, argb) = OverlayText.parse(line)
-                if (clean.isEmpty()) return@forEachIndexed
-                ops.add(TextOp(x, y + index * 9f * scale, clean, argb, 9f * scale, centered))
+                if (line.isBlank()) return@forEachIndexed
+                ops.add(TextOp(x, y + index * 9f * scale, line, 0xFFFFFFFF.toInt(), 9f * scale, centered))
             }
         }
         return ops
     }
 
-    private val colorCodes = mapOf(
-        '0' to 0xFF000000.toInt(), '1' to 0xFF0000AA.toInt(), '2' to 0xFF00AA00.toInt(), '3' to 0xFF00AAAA.toInt(),
-        '4' to 0xFFAA0000.toInt(), '5' to 0xFFAA00AA.toInt(), '6' to 0xFFFFAA00.toInt(), '7' to 0xFFAAAAAA.toInt(),
-        '8' to 0xFF555555.toInt(), '9' to 0xFF5555FF.toInt(), 'a' to 0xFF55FF55.toInt(), 'b' to 0xFF55FFFF.toInt(),
-        'c' to 0xFFFF5555.toInt(), 'd' to 0xFFFF55FF.toInt(), 'e' to 0xFFFFFF55.toInt(), 'f' to 0xFFFFFFFF.toInt()
-    )
 
-    private fun parseLine(line: String): Pair<String, Int> {
-        var color = 0xFFFFFFFF.toInt()
-        val out = StringBuilder(line.length)
-        var i = 0
-        while (i < line.length) {
-            val c = line[i]
-            if (c == '\u00a7' && i + 1 < line.length) {
-                val code = line[i + 1].lowercaseChar()
-                colorCodes[code]?.let { color = it }
-                i += 2
-                continue
-            }
-            out.append(c)
-            i++
-        }
-        return out.toString() to color
-    }
 }

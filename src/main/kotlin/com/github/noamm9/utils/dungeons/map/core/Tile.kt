@@ -7,7 +7,8 @@ interface Tile {
     val x: Int
     val z: Int
     var state: RoomState
-    fun getColor(): Color
+    /// `reveal` renders the Cheater Map view: an UNOPENED tile shows its room-type colour instead of the grey one.
+    fun getColor(reveal: Boolean = false): Color
 
     fun getGridPos(): Pair<Int, Int> {
         val halfRoom = DungeonScanner.roomSize shr 1

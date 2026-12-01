@@ -4,6 +4,8 @@ import com.github.noamm9.config.types.ColorSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
+import com.github.noamm9.streamer.StreamerMode
+import com.github.noamm9.utils.render.LegitEntityVisibility
 import com.github.noamm9.utils.ChatUtils.unformattedText
 import com.github.noamm9.utils.ColorUtils.withAlpha
 import com.github.noamm9.utils.MathUtils.add
@@ -15,10 +17,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 import java.awt.Color
-
-//#if LEGIT
-//!import com.github.noamm9.utils.render.LegitEntityVisibility
-//#endif
 
 object DoorKeys: Feature(
     //#if LEGIT
@@ -60,6 +58,9 @@ object DoorKeys: Feature(
                 //#if LEGIT
                 //! if (! LegitEntityVisibility.isVisible(player, entity)) return@register
                 //#endif
+
+                // fork: stream mode. The cheat jar draws through walls; the legit jar requires line of sight.
+                if (StreamerMode.active && ! LegitEntityVisibility.isVisible(player, entity)) return@register
 
                 event.ctx.renderTracer(entity.renderVec.add(y = 1.7), color, 2)
                 event.ctx.renderBox(

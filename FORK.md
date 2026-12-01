@@ -1535,4 +1535,5 @@ existing condition; `BloodCamp`'s `NoammAddons` import becomes `StreamerMode`; t
 and the `UNOPENED` tint must be re-applied if upstream rewrites `MapRenderer`; `HiddenMobs.revealed` and the
 `isInvisible` injection are the only new structures. Deliberately NOT hidden (not visual overlays, or shown because
 upstream's legit build shows them): hitbox/shape mixins, ZeroPingCamera, DebugHUD, the ClickGUI and other screens, and
-every HUD except the two listed.
+every HUD except the two listed. `LavaToWater` and `RenderOptimizer` also stay visible at the owner's request even
+though upstream gates them.

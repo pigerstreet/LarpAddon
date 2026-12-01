@@ -5,6 +5,7 @@ import com.github.noamm9.config.types.KeybindSetting
 import com.github.noamm9.event.impl.KeyboardEvent
 import com.github.noamm9.event.impl.ShutdownEvent
 import com.github.noamm9.event.impl.TickEvent
+import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.event.impl.MouseClickEvent
 import com.github.noamm9.features.Feature
 import com.github.noamm9.streamer.OverlayWindow
@@ -44,6 +45,8 @@ object Streamer: Feature(
             if (StreamerMode.active && ! OverlayWindow.isRunning()) StreamerMode.disable()
         }
 
+        register<WorldChangeEvent> { StreamerMode.publish(null) }
+
         register<ShutdownEvent> { StreamerMode.shutdown() }
 
         register<MouseClickEvent> {
@@ -58,5 +61,11 @@ object Streamer: Feature(
                 event.isCanceled = true
             }
         }
+    }
+
+    // Disabling the feature unregisters the keys, the watchdog and the shutdown hook, so it must leave the mode too.
+    override fun onDisable() {
+        StreamerMode.disable()
+        super.onDisable()
     }
 }

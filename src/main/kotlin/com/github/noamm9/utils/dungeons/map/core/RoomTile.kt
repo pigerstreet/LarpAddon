@@ -30,8 +30,8 @@ class RoomTile(override val x: Int, override val z: Int, var data: RoomData): Ti
         EventBus.post(DungeonEvent.RoomEvent.onStateChange(uniqueRoom !!, oldValue, newValue, roomPlayers))
     }
 
-    override fun getColor() = when {
-        state == RoomState.UNOPENED -> MapConfig.colorUnopened
+    override fun getColor(reveal: Boolean) = when {
+        state == RoomState.UNOPENED && ! reveal -> MapConfig.colorUnopened
         data.type == BLOOD -> MapConfig.colorBlood
         data.type == FAIRY -> MapConfig.colorFairy
         data.type == RARE -> MapConfig.colorRare

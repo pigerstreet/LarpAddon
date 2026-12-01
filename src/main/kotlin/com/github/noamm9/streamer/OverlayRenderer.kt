@@ -13,13 +13,17 @@ import java.awt.geom.Path2D
 /**
  * Draws an [OverlaySnapshot] with Java2D. Runs on the overlay thread and only reads immutable snapshot data.
  *
- * World geometry is projected with the frame's projection * view rotation (the same matrices Minecraft uses for the
- * submitted custom geometry). 2D ops arrive already in framebuffer pixels.
+ * World geometry is projected with the frame's level projection (camera projection * view bob) times the camera view
+ * rotation — the same matrices Minecraft renders the submitted custom geometry with. Primitives are clipped against
+ * the near plane so a box you stand in, or a tracer whose target is behind you, does not disappear whole.
  */
 object OverlayRenderer {
     private val baseFont = Font("SansSerif", Font.PLAIN, 12)
     private val baseFontBold = Font("SansSerif", Font.BOLD, 12)
     private val vertex = Vector4f()
+
+    private const val NEAR_W = 0.01f
+    private const val MAX_PX = 20000f
 
     fun paint(g: Graphics2D, width: Int, height: Int, snapshot: OverlaySnapshot?) {
         g.composite = AlphaComposite.Clear
@@ -41,20 +45,29 @@ object OverlayRenderer {
         val filled = snap.filled
         var i = 0
         while (i + 27 < filled.size) {
-            val x0 = project(mvp, filled, i, snap, scale)
-            val x1 = project(mvp, filled, i + 7, snap, scale)
-            val x2 = project(mvp, filled, i + 14, snap, scale)
-            val x3 = project(mvp, filled, i + 21, snap, scale)
-            if (x0 != null && x1 != null && x2 != null && x3 != null) {
-                val alpha = filled[i + 6]
-                if (alpha > 0.01f) {
-                    g.color = color(filled[i + 3], filled[i + 4], filled[i + 5], alpha)
+            val quad = arrayOf(
+                clip(mvp, filled[i], filled[i + 1], filled[i + 2]),
+                clip(mvp, filled[i + 7], filled[i + 8], filled[i + 9]),
+                clip(mvp, filled[i + 14], filled[i + 15], filled[i + 16]),
+                clip(mvp, filled[i + 21], filled[i + 22], filled[i + 23])
+            )
+            val alpha = filled[i + 6]
+            if (alpha > 0.01f) {
+                val clipped = clipPolygon(quad)
+                if (clipped.size >= 3) {
                     val path = Path2D.Float()
-                    path.moveTo(x0[0], x0[1])
-                    path.lineTo(x1[0], x1[1])
-                    path.lineTo(x2[0], x2[1])
-                    path.lineTo(x3[0], x3[1])
+                    var first = true
+                    for (c in clipped) {
+                        c.projectToScreen(snap, scale)
+                        if (first) {
+                            path.moveTo(c.sx, c.sy)
+                            first = false
+                        } else {
+                            path.lineTo(c.sx, c.sy)
+                        }
+                    }
                     path.closePath()
+                    g.color = color(filled[i + 3], filled[i + 4], filled[i + 5], alpha)
                     g.fill(path)
                 }
             }
@@ -64,16 +77,18 @@ object OverlayRenderer {
         val lines = snap.lines
         var j = 0
         while (j + 15 < lines.size) {
-            val a = project(mvp, lines, j, snap, scale)
-            val b = project(mvp, lines, j + 8, snap, scale)
-            if (a != null && b != null) {
-                val alpha = lines[j + 6]
-                if (alpha > 0.01f) {
-                    val stroke = (lines[j + 7] * scale).coerceIn(1f, 6f)
-                    g.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-                    g.color = color(lines[j + 3], lines[j + 4], lines[j + 5], alpha)
-                    g.drawLine(a[0].toInt(), a[1].toInt(), b[0].toInt(), b[1].toInt())
-                }
+            val a = clip(mvp, lines[j], lines[j + 1], lines[j + 2])
+            val b = clip(mvp, lines[j + 8], lines[j + 9], lines[j + 10])
+            val alpha = lines[j + 6]
+            val segment = if (alpha > 0.01f) clipSegment(a, b) else null
+            if (segment != null) {
+                val (sa, sb) = segment
+                sa.projectToScreen(snap, scale)
+                sb.projectToScreen(snap, scale)
+                val stroke = (lines[j + 7] * scale).coerceIn(1f, 6f)
+                g.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                g.color = color(lines[j + 3], lines[j + 4], lines[j + 5], alpha)
+                g.drawLine(sa.sx.toInt(), sa.sy.toInt(), sb.sx.toInt(), sb.sy.toInt())
             }
             j += 16
         }
@@ -101,10 +116,8 @@ object OverlayRenderer {
             g.font = baseFont.deriveFont(sizePx)
             val metrics = g.fontMetrics
             text.lines.forEachIndexed { index, raw ->
-                val (line, argb) = OverlayText.parse(raw, text.argb)
-                if (line.isBlank()) return@forEachIndexed
                 val y = origin[1] + index * sizePx * 1.05f
-                drawCentered(g, line, origin[0], y, metrics.ascent.toFloat(), argb, scale)
+                drawSegments(g, raw, origin[0], y + metrics.ascent, metrics.ascent.toFloat(), text.argb, centered = true)
             }
         }
     }
@@ -134,10 +147,8 @@ object OverlayRenderer {
                     g.font = baseFontBold.deriveFont(size)
                     val metrics = g.fontMetrics
                     val x = op.x * scale
-                    val y = op.y * scale + metrics.ascent
-                    val (text, argb) = OverlayText.parse(op.text, op.argb)
-                    if (op.centered) drawCentered(g, text, x, y - metrics.ascent, metrics.ascent.toFloat(), argb, 1f)
-                    else drawShadowed(g, text, x, y, argb)
+                    val baseline = op.y * scale + metrics.ascent
+                    drawSegments(g, op.text, x, baseline, metrics.ascent.toFloat(), op.argb, op.centered)
                 }
 
                 is CircleOp -> {
@@ -155,6 +166,80 @@ object OverlayRenderer {
         }
     }
 
+    /** Draws a line's coloured `§` segments in order; [cx] is the left edge, or the centre when [centered]. */
+    private fun drawSegments(g: Graphics2D, line: String, cx: Float, baseline: Float, ascent: Float, defaultArgb: Int, centered: Boolean) {
+        val segments = OverlayText.segments(line, defaultArgb)
+        if (segments.isEmpty()) return
+        val metrics = g.fontMetrics
+        var total = 0
+        for ((text, _) in segments) total += metrics.stringWidth(text)
+        var x = if (centered) cx - total / 2f else cx
+        for ((text, argb) in segments) {
+            if (text.isBlank()) continue
+            g.color = Color(0x99000000.toInt(), true)
+            g.drawString(text, x + 1f, baseline + 1f)
+            g.color = Color(argb, true)
+            g.drawString(text, x, baseline)
+            x += metrics.stringWidth(text)
+        }
+    }
+
+    private class ClipPoint(val x: Float, val y: Float, val z: Float, val w: Float) {
+        var sx = 0f
+        var sy = 0f
+
+        fun projectToScreen(snap: OverlaySnapshot, scale: Float) {
+            val ndcX = x / w
+            val ndcY = y / w
+            sx = ((ndcX * 0.5f + 0.5f) * snap.frameW * scale).coerceIn(-MAX_PX, MAX_PX)
+            sy = ((0.5f - ndcY * 0.5f) * snap.frameH * scale).coerceIn(-MAX_PX, MAX_PX)
+        }
+    }
+
+    private fun clip(mvp: Matrix4f, x: Float, y: Float, z: Float): ClipPoint {
+        vertex.set(x, y, z, 1f)
+        mvp.transform(vertex)
+        return ClipPoint(vertex.x, vertex.y, vertex.z, vertex.w)
+    }
+
+    /** Sutherland-Hodgman against w >= NEAR_W, so a quad the camera is inside still renders its visible part. */
+    private fun clipPolygon(points: Array<ClipPoint>): List<ClipPoint> {
+        val output = ArrayList<ClipPoint>(points.size + 2)
+        for (index in points.indices) {
+            val current = points[index]
+            val next = points[(index + 1) % points.size]
+            val currentIn = current.w >= NEAR_W
+            val nextIn = next.w >= NEAR_W
+            if (currentIn) output.add(current)
+            if (currentIn != nextIn) {
+                val t = (NEAR_W - current.w) / (next.w - current.w)
+                if (t.isFinite()) {
+                    output.add(
+                        ClipPoint(
+                            current.x + (next.x - current.x) * t,
+                            current.y + (next.y - current.y) * t,
+                            current.z + (next.z - current.z) * t,
+                            NEAR_W
+                        )
+                    )
+                }
+            }
+        }
+        return output
+    }
+
+    /** Clips a line against w >= NEAR_W in place; false when the whole segment is behind the camera. */
+    private fun clipSegment(a: ClipPoint, b: ClipPoint): Pair<ClipPoint, ClipPoint>? {
+        val inA = a.w >= NEAR_W
+        val inB = b.w >= NEAR_W
+        if (!inA && !inB) return null
+        if (inA && inB) return a to b
+        val t = (NEAR_W - a.w) / (b.w - a.w)
+        if (!t.isFinite()) return null
+        val mid = ClipPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, NEAR_W)
+        return if (inA) a to mid else mid to b
+    }
+
     private fun project(mvp: Matrix4f, data: FloatArray, offset: Int, snap: OverlaySnapshot, scale: Float): FloatArray? {
         return projectPoint(mvp, data[offset], data[offset + 1], data[offset + 2], snap, scale)
     }
@@ -170,19 +255,6 @@ object OverlayRenderer {
             (ndcX * 0.5f + 0.5f) * snap.frameW * scale,
             (0.5f - ndcY * 0.5f) * snap.frameH * scale
         )
-    }
-
-    private fun drawCentered(g: Graphics2D, text: String, cx: Float, top: Float, ascent: Float, argb: Int, scale: Float) {
-        val metrics = g.fontMetrics
-        val half = metrics.stringWidth(text) / 2f
-        drawShadowed(g, text, cx - half, top + ascent, argb)
-    }
-
-    private fun drawShadowed(g: Graphics2D, text: String, x: Float, baseline: Float, argb: Int) {
-        g.color = Color(0x99000000.toInt(), true)
-        g.drawString(text, x + 1f, baseline + 1f)
-        g.color = Color(argb, true)
-        g.drawString(text, x, baseline)
     }
 
     private fun color(r: Float, g: Float, b: Float, a: Float): Color = Color(

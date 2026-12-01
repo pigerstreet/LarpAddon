@@ -112,7 +112,7 @@ object MapRenderer: HudElement() {
             if (tile.state == RoomState.UNDISCOVERED && ! cheater) continue
             if (tile is DoorTile && getDoorState(tile) == RoomState.UNDISCOVERED && ! cheater) continue
 
-            var color = tile.getColor()
+            var color = tile.getColor(reveal = cheater)
             if (cheater && (tile.state == RoomState.UNDISCOVERED || tile.state == RoomState.UNOPENED)) {
                 color = color.lerp(MapConfig.colorUndiscovered.value, MapConfig.undiscoveredTint.value / 100f)
             }

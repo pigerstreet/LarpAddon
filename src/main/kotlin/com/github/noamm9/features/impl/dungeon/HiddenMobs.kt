@@ -50,6 +50,13 @@ object HiddenMobs: Feature("Reveals invisible mobs in dungeons.") {
         register<WorldChangeEvent> { revealed.clear() }
     }
 
+    /// fork: stream mode. Turning the feature off must also retire the set it revealed, or a reused entity id could
+    /// make a later stream hide a mob the feature never touched.
+    override fun onDisable() {
+        super.onDisable()
+        revealed.clear()
+    }
+
     /// fork: stream mode. Called from MixinEntity#isInvisible (render thread and EntityCulling's cull thread).
     /// Deliberately independent of `enabled`, so a mob revealed before the feature was turned off stays hidden.
     @JvmStatic

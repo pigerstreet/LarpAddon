@@ -77,7 +77,7 @@ object OverlayMap {
             val xEven = x and 1 == 0
             val yEven = y and 1 == 0
 
-            var color = tile.getColor()
+            var color = tile.getColor(reveal = true)
             if (tile.state == RoomState.UNDISCOVERED || tile.state == RoomState.UNOPENED) {
                 color = color.lerp(MapConfig.colorUndiscovered.value, MapConfig.undiscoveredTint.value / 100f)
             }
