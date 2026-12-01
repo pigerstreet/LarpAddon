@@ -16,6 +16,10 @@ Tech stack:
   `//#endif` (and `//#else`) gate code per variant. The cheat jar is named **`na.jar`** (fork change in
   `build.gradle.kts`); the legit jar keeps upstream's `NoammAddons-<version>-<mc>-legit.jar` name. Both ship side by
   side; the cheat jar is the one the user installs in the real game.
+* **Stream Mode is in both variants** (owner, 2026-12-02): a render-time toggle (F9/F10) that hides the cheat-only
+  visuals from the game window and redraws them in a capture-excluded overlay (`src/main/.../streamer/`,
+  `features/impl/misc/Streamer.kt`). It is deliberately NOT behind `//#if CHEAT` - the legit jar keeps it, it writes
+  no settings, and toggling off restores everything. See `FORK.md`, "Stream Mode".
 * Build is **Gradle 9.7.x + fabric-loom 1.17.x**, requiring **JDK 25** (see below). The machine's default JVM is
   JDK 21, which is too old for `compileJava` (`options.release.set(25)`).
 * Three small test files under `src/test/kotlin/` (ClickOrder, GaussianRandom, ConfigMigratorV0ToV1).
