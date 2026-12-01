@@ -28,9 +28,12 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
         private val hoverColor = Color(255, 255, 255, 30)
     }
 
-    private val features = FeatureManager.getFeaturesByCategory(category).filterNot { com.github.noamm9.features.impl.misc.QuietMenu.hides(it) }
+    // live, not a val: QuietMenu's "Advanced settings" hides/unhides eight features while the GUI is open
+    private val features get() = FeatureManager.getFeaturesByCategory(category)
+        .filterNot { com.github.noamm9.features.impl.misc.QuietMenu.hides(it) }
     private var sorted: Collection<Feature> = emptyList()
     private var cq: String? = null
+    private var visibleCount = - 1
     private var lc = - 1
 
     private val openAnim = Animation(150)
@@ -171,7 +174,9 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
     }
 
     private fun getSorting(): Collection<Feature> {
-        if (screen.searchQuery == cq && ClickGui.panelSorting.value == lc) return sorted
+        // the size is part of the key: the hidden set can change under a fixed query (QuietMenu)
+        if (screen.searchQuery == cq && ClickGui.panelSorting.value == lc && features.size == visibleCount) return sorted
+        visibleCount = features.size
 
         val suggestions = if (screen.searchQuery.isBlank()) features
         else SuggestionManager.getSuggestions(screen.searchQuery, features)

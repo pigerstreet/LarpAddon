@@ -61,6 +61,12 @@ object QuietMenu: ISelfInit {
         .apply { section = "Strict"; jsonName = "quiet-menu-advanced-" + java.util.UUID.randomUUID() }
     private val hiddenHolders = mutableListOf<ToggleSetting>()
 
+    /** settings hidden with their parent but with no mirror of their own */
+    private val hiddenOnly = listOf(
+        "StarMobESP" to "Box Style",
+        "MapConfig" to "Mimic ESP Color"
+    )
+
     private var applied = false
 
     /** true when [feature]'s ClickGui entry must be skipped. Called from the category panel. */
@@ -107,7 +113,10 @@ object QuietMenu: ISelfInit {
                     .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
                     .firstOrNull() ?: continue
             entry.real = real
-            real.visibility = { advanced.value }
+            // compose with the setting's own showIf: Split Outline and Box ESP are conditional, and replacing the
+            // predicate made them show while their own condition was false
+            val prior = real.visibility
+            real.visibility = { advanced.value && prior() }
             hiddenHolders += real
 
             val mirror = mirror(entry.label, real.value)
@@ -115,6 +124,16 @@ object QuietMenu: ISelfInit {
             camera.configSettings.add(mirror)
             entry.mirror = mirror
             entry.real = real
+        }
+
+        // a cheat-named setting that only exists as a dependent of a mirrored one has no mirror of its own, but it
+        // must not stay visible either - it appeared the moment its parent was switched on
+        for ((owner, name) in hiddenOnly) {
+            val holder = FeatureManager.features.find { it::class.java.simpleName == owner }
+                ?.getSettingByName(name) as? ToggleSetting ?: continue
+            val prior = holder.visibility
+            holder.visibility = { advanced.value && prior() }
+            hiddenHolders += holder
         }
     }
 
