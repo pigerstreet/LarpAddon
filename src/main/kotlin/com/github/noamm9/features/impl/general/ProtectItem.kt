@@ -60,7 +60,10 @@ object ProtectItem: Feature("Prevents dropping or selling important items via /n
             if (stack.isEmpty) return@register
 
             if (isSalvageMenu(event.screen, stack)) {
-                val protectedStack = menu.slots.filter { it.index < (menu as ChestMenu).rowCount * 9 }.firstOrNull { slot ->
+                // fork: the salvage title can sit on any container (a renamed shulker), and the blind ChestMenu cast
+                // threw before the protection below could cancel the click
+                val containerSlots = (menu as? ChestMenu)?.let { it.rowCount * 9 } ?: (menu.slots.size - 36).coerceAtLeast(0)
+                val protectedStack = menu.slots.filter { it.index < containerSlots }.firstOrNull { slot ->
                     getProtectType(slot.item).let { it != ProtectType.None && it != ProtectType.HypixelBullshit }
                 }?.item ?: return@register
 

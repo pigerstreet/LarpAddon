@@ -21,8 +21,12 @@ public class MixinItemFeatureRenderer {
     @WrapMethod(method = "prepareOutlineSubmit")
     private void beginDepthTestedGlow(ItemFeatureRenderer.Submit submit, Operation<Void> original) {
         DepthTestGlow.active = DepthTestGlow.isTagged(submit.outlineColor());
-        original.call(submit);
-        DepthTestGlow.active = false;
+        // fork: finally so a throw inside the wrapped submit cannot leave the flag on for every later outline lookup
+        try {
+            original.call(submit);
+        } finally {
+            DepthTestGlow.active = false;
+        }
     }
 
     @ModifyVariable(method = "prepareMainSubmit", at = @At("STORE"))

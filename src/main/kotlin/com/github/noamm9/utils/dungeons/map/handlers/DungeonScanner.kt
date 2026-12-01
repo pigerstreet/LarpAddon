@@ -1,6 +1,5 @@
 package com.github.noamm9.utils.dungeons.map.handlers
 
-import com.github.noamm9.NoammAddons
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.init.types.ISelfInit

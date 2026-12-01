@@ -28,9 +28,18 @@ class CategoryPanel(val category: CategoryType, var x: Int, var y: Int, private 
         private val hoverColor = Color(255, 255, 255, 30)
     }
 
-    // live, not a val: QuietMenu's "Advanced settings" hides/unhides eight features while the GUI is open
-    private val features get() = FeatureManager.getFeaturesByCategory(category)
-        .filterNot { com.github.noamm9.features.impl.misc.QuietMenu.hides(it) }
+    // live, not a val: QuietMenu's "Advanced settings" hides/unhides eight features while the GUI is open. Cached by
+    // generation - as a plain getter this rebuilt the filtered list (and re-ran hides() per feature) several times a frame
+    private var cachedFeatures: List<Feature>? = null
+    private var cachedGeneration = - 1
+    private val features: List<Feature> get() {
+        if (cachedFeatures == null || cachedGeneration != com.github.noamm9.features.impl.misc.QuietMenu.generation) {
+            cachedFeatures = FeatureManager.getFeaturesByCategory(category)
+                .filterNot { com.github.noamm9.features.impl.misc.QuietMenu.hides(it) }
+            cachedGeneration = com.github.noamm9.features.impl.misc.QuietMenu.generation
+        }
+        return cachedFeatures!!
+    }
     private var sorted: Collection<Feature> = emptyList()
     private var cq: String? = null
     private var visibleCount = - 1

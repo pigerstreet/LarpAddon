@@ -53,8 +53,12 @@ public class MixinEntityRenderDispatcher {
     @WrapMethod(method = "submit")
     private void beginDepthTestedGlow(EntityRenderState renderState, CameraRenderState camera, double x, double y, double z, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, Operation<Void> original) {
         DepthTestGlow.active = DepthTestGlow.isTagged(renderState.outlineColor);
-        original.call(renderState, camera, x, y, z, poseStack, submitNodeCollector);
-        DepthTestGlow.active = false;
+        // fork: finally so a throw inside the wrapped submit cannot leave the flag on for every later outline lookup
+        try {
+            original.call(renderState, camera, x, y, z, poseStack, submitNodeCollector);
+        } finally {
+            DepthTestGlow.active = false;
+        }
     }
 
     // fork: finally so a throw inside the wrapped submit cannot leave every

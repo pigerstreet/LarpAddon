@@ -40,7 +40,8 @@ object ModHider: Feature("stops the exploit that allows servers to send a transl
         else -> contents.visit(Optional<String>::of).getOrNull()
     }
 
-    private fun canTranslate(key: String): Boolean {
+    /// fork: this runs inside the anvil/sign mixins, where a throw is a crash report rather than a caught listener error
+    private fun canTranslate(key: String): Boolean = runCatching {
         if (mc.currentServer?.resourcePackStatus == ServerData.ServerPackStatus.ENABLED) {
             if (! serverLanguages.containsKey(mc.connection)) {
                 if (! serverLanguages.isEmpty()) serverLanguages.clear()
@@ -50,8 +51,8 @@ object ModHider: Feature("stops the exploit that allows servers to send a transl
             return serverLanguages[mc.connection] !!.has(key)
         }
 
-        return language.has(key)
-    }
+        language.has(key)
+    }.getOrDefault(true)
 
     private fun createServerLanguage(): Language {
         val allPackResources = mc.resourceManager.listPacks().toList()

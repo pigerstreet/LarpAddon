@@ -36,6 +36,8 @@ object Scoreboard: Feature("Draws a custom scoreboard instead of the vanilla one
         override val toggle get() = Scoreboard.enabled
 
         override fun draw(ctx: GuiGraphicsExtractor, example: Boolean): Pair<Float, Float> {
+            // fork: the HUD editor draws every element from the title screen too, where there is no level
+            val level = mc.level ?: return 0f to 0f
             val objective = level.scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) ?: return 0f to 0f
 
             if (needsUpdate) updateCache(level.scoreboard, objective)

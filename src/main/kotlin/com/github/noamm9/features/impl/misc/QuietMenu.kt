@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.misc
 
 import com.github.noamm9.NoammAddons
+import com.github.noamm9.config.ConfigHolder
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.EventBus.register
 import com.github.noamm9.event.impl.TickEvent
@@ -55,19 +56,24 @@ object QuietMenu: ISelfInit {
      * One innocuous master that puts the real settings back on their own pages so they can be edited in game.
      * Leave it off when sharing the screen; the mirrors keep working either way.
      */
-    // not persisted (random jsonName, like the mirrors): it is a per-session editing aid, and a saved `true` could not
-    // be honoured anyway - the holder does not exist when ConfigManager.load() runs, so it would be silently dropped
+    // per-session, never persisted: the jsonName is random and ConfigManager.save() skips the "quiet-menu-" prefix, so
+    // a saved `true` can never come back - not on the next launch and not through `/na config load` either
     private val advanced = ToggleSetting("Advanced settings", false)
         .apply { section = "Strict"; jsonName = "quiet-menu-advanced-" + java.util.UUID.randomUUID() }
-    private val hiddenHolders = mutableListOf<ToggleSetting>()
+    private val hiddenHolders = mutableListOf<Pair<ConfigHolder<*>, () -> Boolean>>()
 
     /** settings hidden with their parent but with no mirror of their own */
     private val hiddenOnly = listOf(
         "StarMobESP" to "Box Style",
-        "MapConfig" to "Mimic ESP Color"
+        "MapConfig" to "Mimic ESP Color",
+        "MapConfig" to "Undiscovered Room Tint",
+        "MapConfig" to "Undiscovered Room"
     )
 
     private var applied = false
+    /** bumped whenever [hiddenFeatures] visibility changes, so the category panel can cache its filtered list */
+    var generation = 0
+        private set
 
     /** true when [feature]'s ClickGui entry must be skipped. Called from the category panel. */
     fun hides(feature: Feature): Boolean {
@@ -85,16 +91,20 @@ object QuietMenu: ISelfInit {
     private fun apply() {
         if (applied) return
         val camera = FeatureManager.features.find { it::class.java.simpleName == "Camera" } ?: return
-        applied = true
+        val missing = mutableListOf<String>()
 
         // one switch on the mirror page puts the real settings back on their own pages for editing, and takes them
         // away again when it is turned off
-        advanced.changeListener = { _ -> hiddenHolders.forEach { it.visibility = { advanced.value } } }
+        advanced.changeListener = { _ ->
+            hiddenHolders.forEach { (holder, prior) -> holder.visibility = { advanced.value && prior() } }
+            generation++
+        }
         camera.configSettings.add(advanced)
 
         for (entry in entries) {
             if (entry.setting == null) {
-                val feature = FeatureManager.features.find { it::class.java.simpleName == entry.owner } ?: continue
+                val feature = FeatureManager.features.find { it::class.java.simpleName == entry.owner }
+                if (feature == null) { missing += "${entry.owner}.${entry.label}"; continue }
                 entry.feature = feature
 
                 val mirror = mirror(entry.label, feature.enabled)
@@ -107,17 +117,16 @@ object QuietMenu: ISelfInit {
             // the owner's own settings first: several features share a jsonName (`Phase` exists eight times), so a
             // global scan alone would bind whichever feature comes first; MapConfig is a SettingProvider rather than
             // a Feature, so its settings (carried by DungeonMap) need the fallback
-            val real = FeatureManager.features.find { it::class.java.simpleName == entry.owner }
-                ?.getSettingByName(entry.setting) as? ToggleSetting
-                ?: FeatureManager.features.asSequence()
-                    .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
-                    .firstOrNull() ?: continue
+            val real = (FeatureManager.features.find { it::class.java.simpleName == entry.owner }
+                ?.getSettingByName(entry.setting)
+                ?: FeatureManager.features.asSequence().mapNotNull { it.getSettingByName(entry.setting) }.firstOrNull()) as? ToggleSetting
+            if (real == null) { missing += "${entry.owner}.${entry.setting}"; continue }
             entry.real = real
             // compose with the setting's own showIf: Split Outline and Box ESP are conditional, and replacing the
             // predicate made them show while their own condition was false
             val prior = real.visibility
             real.visibility = { advanced.value && prior() }
-            hiddenHolders += real
+            hiddenHolders += real to prior
 
             val mirror = mirror(entry.label, real.value)
             mirror.changeListener = { wanted -> if (real.value != wanted) real.value = wanted }
@@ -127,14 +136,21 @@ object QuietMenu: ISelfInit {
         }
 
         // a cheat-named setting that only exists as a dependent of a mirrored one has no mirror of its own, but it
-        // must not stay visible either - it appeared the moment its parent was switched on
+        // must not stay visible either - it appeared the moment its parent was switched on. These are not all
+        // ToggleSettings (a dropdown, a colour, a slider), so any ConfigHolder will do.
         for ((owner, name) in hiddenOnly) {
-            val holder = FeatureManager.features.find { it::class.java.simpleName == owner }
-                ?.getSettingByName(name) as? ToggleSetting ?: continue
+            val holder = FeatureManager.features.find { it::class.java.simpleName == owner }?.getSettingByName(name)
+                ?: FeatureManager.features.asSequence().mapNotNull { it.getSettingByName(name) }.firstOrNull()
+            if (holder == null) { missing += "$owner.$name"; continue }
             val prior = holder.visibility
             holder.visibility = { advanced.value && prior() }
-            hiddenHolders += holder
+            hiddenHolders += holder to prior
         }
+
+        // a rename upstream would otherwise leave the entry silently unmirrored; the class doc promises a report
+        if (missing.isNotEmpty()) NoammAddons.logger.warn("[QuietMenu] no match for ${missing.joinToString()} - a feature or setting was renamed?")
+        generation++
+        applied = true
     }
 
     /** the real setting stays authoritative: a config load can never leave a mirror and its target disagreeing */

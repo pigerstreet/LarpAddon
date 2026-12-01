@@ -42,7 +42,7 @@ object M7Relics: Feature(name = "M7 Relics", description = "A bunch of M7 Relics
     private val blockWrongRelic by ToggleSetting("Block Wrong Relic").withDescription("Prevents you from placing your relic at the wrong cauldron.")
     private val relicTriggerbot by ToggleSetting("Relic Pickup Triggerbot").withDescription("Automatically picks up the relic when you're aiming at it.").jsonName("Relic Triggerbot")
     private val relicPlaceTriggerbot by ToggleSetting("Relic Place Triggerbot").withDescription("Automatically selects hotbar slot 9 and places your relic when you're aiming at its cauldron or the anvil below it within 4.5 blocks.")
-    private val anvil by ToggleSetting("Full Block Anvil").withDescription("Makes the hitbox of the Anvil block be as big as a regular block.")
+    private val anvil by ToggleSetting("Full Block Anvil").withDescription("Makes the hitbox of the Anvil block be as big as a regular block.").jsonName("Anvil")
     private var lastRelicClick = 0L
     //#endif
 

@@ -98,6 +98,12 @@ object PetMenu: Feature("Replaces the Pets inventory with a custom pet wheel."),
 
         register<ContainerEvent.MouseClick> {
             if (! isActive()) return@register
+            // fork: the close is deferred to the next key press in the legit jar, so a second click would send a
+            // second PICKUP into the same live menu and two pets would be equipped
+            if (clicked) {
+                event.cancel()
+                return@register
+            }
 
             val buttonText = "Vanilla Menu"
             val buttonWidth = buttonText.width() + 16f

@@ -20,7 +20,14 @@ import java.awt.Color
 //!import com.github.noamm9.utils.render.LegitEntityVisibility
 //#endif
 
-object DoorKeys: Feature("ESP box & Tracer for wither and blood doors.") {
+object DoorKeys: Feature(
+    //#if LEGIT
+    //!description = "Marks the wither and blood door keys in the dungeon.",
+    //#else
+    description = "ESP box & Tracer for wither and blood doors.",
+    //#endif
+    jsonName = "Door Keys"
+) {
     private val highlightWither by ToggleSetting("Wither Key").section("Keys")
     private val highlightBlood by ToggleSetting("Blood Key")
     private val witherColor by ColorSetting("Wither Key Color", Color.BLACK.withAlpha(60)).showIf { highlightWither.value }.section("Colors")

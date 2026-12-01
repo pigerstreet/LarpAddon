@@ -25,8 +25,9 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
 import java.util.concurrent.*
 
-object ZeroPingCamera: Feature("Places your camera at the place you will be teleported to instantly.") {
-    private val delay by SliderSetting("Camera Delay", 0, 0, 100, 5).withDescription("time in milliseconds to wait before moving the camera to the predicted position").section("Settings")
+/// fork: upstream renamed `NoRotate` to `ZeroPingCamera`; the jsonName keeps the settings the owner already had
+object ZeroPingCamera: Feature("Places your camera at the place you will be teleported to instantly.", jsonName = "No Rotate") {
+    private val delay by SliderSetting("Camera Delay", 0, 0, 100, 5).withDescription("time in milliseconds to wait before moving the camera to the predicted position").section("Settings").jsonName("Delay")
     private val resyncTimeout by SliderSetting("Resync Timeout", 500, 300, 1000, 50).withDescription("time in milliseconds of how long should it take for the detected teleport to time out")
     private val etherwarp by ToggleSetting("Etherwarp").withDescription("Instantly sets your camera at the Etherwarp position.").section("Items")
     private val instantTransmission by ToggleSetting("Instant Transmission").withDescription("Instantly sets your camera at the Instant Transmission position.")

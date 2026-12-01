@@ -53,7 +53,7 @@ object ItemOverlays: Feature("Display info about various items.", toggled = true
 
                 val prefix = run {
                     val parts = name.split("_")
-                    if (parts[0] == "ultimate") "§d§l" + parts.drop(1).joinToString("") { s -> s[0].uppercase() }.also {
+                    if (parts[0] == "ultimate") "§d§l" + parts.drop(1).filter(String::isNotEmpty).joinToString("") { s -> s.take(1).uppercase() }.also {
                         if (parts.size > 3) scale = 0.6
                     }
                     else if (parts.size > 1) parts.joinToString("") { s -> s[0].uppercase() }

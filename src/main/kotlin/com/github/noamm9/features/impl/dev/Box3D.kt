@@ -13,7 +13,14 @@ import com.github.noamm9.utils.equalsOneOf
 import com.github.noamm9.utils.render.world.Render3D.renderBoxBounds
 import com.github.noamm9.utils.render.RenderHelper.renderBoundingBox
 
-object Box3D: Feature("Replaces the Glow ESP with 3D boxes") {
+object Box3D: Feature(
+    //#if LEGIT
+    //!description = "Draws boxes around the entities other highlights mark.",
+    //#else
+    description = "Replaces the Glow ESP with 3D boxes",
+    //#endif
+    jsonName = "Box3D"
+) {
     private val mode by DropdownSetting("Mode", 2, listOf("Outline", "Fill", "Filled Outline"))
     private val lineWidth by SliderSetting("Line Width", 2.5, 1, 10, 0.1).hideIf { mode.value == 1 }
     private val outlineOpacity by SliderSetting("Outline Opacity", 35, 0, 100, 1).hideIf { mode.value == 1 }

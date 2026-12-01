@@ -364,6 +364,9 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
         SoundUtils.playSound(SoundEvents.UI_BUTTON_CLICK, 0.25f, 1f)
         // fork: a pick on Instant Open's stand-in is held for the real menu, which closes itself after the click.
         if (mc.gui.screen() is InstantLeap.Predicted) return InstantLeap.hold(entry.player.name)
+        // fork: while the legit jar's delayed pick is in flight the stand-in's entries (slot -1) are still the ones
+        // on the real menu's screen; clicking one would send a slot -1 pick and eat the input for nothing
+        if (entry.slotIndex < 0) return
         GuiUtils.clickSlot(entry.slotIndex, GuiUtils.ButtonType.LEFT)
         // fork: the cheat jar closes at once, like the click; the legit jar leaves the close to the next keyboard
         // press, so the menu is not shut in the same instant it was clicked.

@@ -34,6 +34,9 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
     /// fork: set when the cached menu was closed with a click queued; armed into [pendingAutoClose] once Engineer Client has replayed the
     /// click and closed the real menu (its close packet), so the menu Hypixel re-opens after the equip is closed too, but the first real open is not.
     @Volatile private var armAfterFakeClose = false
+    /// fork: the 3 s clear timers below take a generation, so a timer from an earlier arm cannot clear a flag armed since
+    @Volatile private var autoCloseGen = 0
+    @Volatile private var fakeCloseGen = 0
     private val keyMap = listOf(36, 37, 38, 39, 40, 41, 42, 43, 44)
 
     private val hotbarKeyMap by lazy {
@@ -54,8 +57,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
             if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
                 armAfterFakeClose = false
                 inWardrobeMenu = false // the real menu is closed now; if Hypixel does not re-open it nothing else would clear this
-                pendingAutoClose = true
-                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                armAutoClose()
                 return@register
             }
             if (event.packet is ServerboundContainerClosePacket && inWardrobeMenu) {
@@ -74,7 +76,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
             if (NoammAddons.isCheat) player.closeContainer()
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask((0 .. 1).random()) {
                     if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
                 }
             }
@@ -119,8 +121,7 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
 
     fun closeAfterReopen() {
         if (PingMenusCompat.isFakeMenu) { /// fork: through the cached menu's screen, see LoadoutKeybinds.click
-            armAfterFakeClose = true
-            ThreadUtils.setTimeout(3000) { armAfterFakeClose = false }
+            armFakeClose()
             mc.gui.screen()?.onClose()
             return
         }
@@ -129,20 +130,32 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
         // because the Sent handler clears it on any close while the menu is up.
         if (NoammAddons.isCheat) {
             player.closeContainer()
-            ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
-            pendingAutoClose = true
+            armAutoClose()
         }
         else {
             val containerId = player.containerMenu.containerId
-            ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
+            ThreadUtils.scheduledTask((0 .. 1).random()) {
                 val p = mc.player
                 if (p == null || p.containerMenu.containerId != containerId) return@scheduledTask
                 p.closeContainer()
                 // armed only when our own close really went out: otherwise the next menu the player opens by hand
                 // would be auto-closed a tick later with nothing having asked for it
-                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
-                pendingAutoClose = true
+                armAutoClose()
             }
         }
+    }
+
+    /// fork: the cheat jar used to arm the clear timer before the flag; both now go together, generation-guarded.
+    private fun armAutoClose() {
+        pendingAutoClose = true
+        val gen = ++autoCloseGen
+        ThreadUtils.setTimeout(3000) { if (gen == autoCloseGen) pendingAutoClose = false }
+    }
+
+    /// fork: same for the cached-menu arm - a stale timer used to clear an arm made after it.
+    private fun armFakeClose() {
+        armAfterFakeClose = true
+        val gen = ++fakeCloseGen
+        ThreadUtils.setTimeout(3000) { if (gen == fakeCloseGen) armAfterFakeClose = false }
     }
 }

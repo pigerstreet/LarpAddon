@@ -140,6 +140,9 @@ class HudEditorScreen: Screen(Component.literal("HudEditor")) {
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
         Resolution.push(graphics)
+        // fork: this used to leave the reference space pushed whenever anything below threw, and one HUD that cannot
+        // draw (the custom Scoreboard on the title screen has no level) took the whole editor down as a crash
+        try {
         // fork: a config with no saved position for an element gets its default here too, so the editor shows the
         // element where the game will draw it (see ConfigManager.applyPendingHudDefaults)
         ConfigManager.applyPendingHudDefaults()
@@ -149,7 +152,7 @@ class HudEditorScreen: Screen(Component.literal("HudEditor")) {
         if (dragging) updateDrag()
         if (gridEnabled) drawGrid(graphics)
 
-        for (hud in huds) {
+        for (hud in huds) runCatching {
             hud.isDragging = dragging && hud in selected
             hud.drawBackground(graphics, this.mouseX.toInt(), this.mouseY.toInt())
             hud.renderElement(graphics, true)
@@ -170,7 +173,9 @@ class HudEditorScreen: Screen(Component.literal("HudEditor")) {
 
         selected.singleOrNull()?.let { drawInfo(graphics, it) }
 
-        Resolution.pop(graphics)
+        } finally {
+            Resolution.pop(graphics)
+        }
         super.extractRenderState(graphics, mouseX, mouseY, a)
     }
 

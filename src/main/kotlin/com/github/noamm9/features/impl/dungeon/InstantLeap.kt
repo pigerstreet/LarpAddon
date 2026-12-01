@@ -183,7 +183,7 @@ object InstantLeap {
         LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
         mc.gameMode?.handleContainerInput(containerId, slotIndex, 0, ContainerInput.PICKUP, player)
         // only the menu we clicked: closeContainer() closes whatever is open when it runs
-        ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
+        ThreadUtils.scheduledTask((0 .. 1).random()) {
             if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
         }
         ChatUtils.modMessage("Teleporting to $name.")

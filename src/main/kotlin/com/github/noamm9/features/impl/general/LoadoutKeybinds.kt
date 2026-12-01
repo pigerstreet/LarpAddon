@@ -40,6 +40,9 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
     /// click and closed the real menu (its close packet), so the menu Hypixel re-opens after the equip is closed too, but the first real open is not.
     @Volatile private var armAfterFakeClose = false
     @Volatile private var pendingAutoClose = false
+    /// fork: the 3 s clear timers below take a generation, so a timer from an earlier arm cannot clear a flag armed since
+    @Volatile private var autoCloseGen = 0
+    @Volatile private var fakeCloseGen = 0
     private val slots = listOf(
         14, 15, 16,
         23, 24, 25,
@@ -61,8 +64,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             if (armAfterFakeClose && event.packet is ServerboundContainerClosePacket) { /// fork
                 armAfterFakeClose = false
                 inLoadoutMenu = false // the real menu is closed now; if Hypixel does not re-open it nothing else would clear this
-                pendingAutoClose = true
-                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
+                armAutoClose()
                 return@register
             }
             if (! inLoadoutMenu) return@register
@@ -80,7 +82,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             if (NoammAddons.isCheat) player.closeContainer()
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask((0 .. 1).random()) {
                     if (mc.player?.containerMenu?.containerId == containerId) mc.player?.closeContainer()
                 }
             }
@@ -125,8 +127,7 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             /// fork: closing the cached menu through its screen makes Engineer Client replay the queued click and close the real one unseen;
             /// closeContainer() here would send a close packet for the fake container id.
             if (onFake) {
-                armAfterFakeClose = true
-                ThreadUtils.setTimeout(3000) { armAfterFakeClose = false }
+                armFakeClose()
                 mc.gui.screen()?.onClose()
                 return
             }
@@ -136,22 +137,34 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             // the re-opened menu from ever being closed.
             if (NoammAddons.isCheat) {
                 player.closeContainer()
-                ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
-                pendingAutoClose = true
+                armAutoClose()
             }
             else {
                 val containerId = player.containerMenu.containerId
-                ThreadUtils.scheduledTask(1 + (0 .. 1).random()) {
+                ThreadUtils.scheduledTask((0 .. 1).random()) {
                     val p = mc.player
                     if (p == null || p.containerMenu.containerId != containerId) return@scheduledTask
                     p.closeContainer()
                     // armed only when our own close really went out: otherwise the next menu the player opens by hand
                     // would be auto-closed a tick later with nothing having asked for it
-                    ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
-                    pendingAutoClose = true
+                    armAutoClose()
                 }
             }
         }
+    }
+
+    /// fork: the cheat jar used to arm the clear timer before the flag; both now go together, generation-guarded.
+    private fun armAutoClose() {
+        pendingAutoClose = true
+        val gen = ++autoCloseGen
+        ThreadUtils.setTimeout(3000) { if (gen == autoCloseGen) pendingAutoClose = false }
+    }
+
+    /// fork: same for the cached-menu arm - a stale timer used to clear an arm made after it.
+    private fun armFakeClose() {
+        armAfterFakeClose = true
+        val gen = ++fakeCloseGen
+        ThreadUtils.setTimeout(3000) { if (gen == fakeCloseGen) armAfterFakeClose = false }
     }
 
     private fun isSlotEquipable(slot: Int) = player.containerMenu.getSlot(slot).takeIf(Slot::hasItem)?.item?.lore?.any { it.contains("Left-click to equip!") } ?: false

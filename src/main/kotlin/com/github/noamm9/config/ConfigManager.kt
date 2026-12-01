@@ -121,8 +121,13 @@ object ConfigManager: ISelfInit {
                 addProperty("name", feature.jsonName)
                 addProperty("enabled", feature.enabled)
                 add("configSettings", gsonObject {
-                    for (setting in feature.configSettings) {
+                    // fork: a snapshot, because save() runs on a timer thread while QuietMenu still adds its holders
+                    for (setting in feature.configSettings.toList()) {
                         if (setting !is Savable) continue
+                        // fork: QuietMenu's Camera-page mirrors are per-session UI state with a random jsonName; saved,
+                        // they wrote 19 `quiet-menu-*` keys that a later `/na config load` applied back over the real
+                        // settings (the mirrors are not a source of truth, and would fight sync())
+                        if (setting.jsonName.startsWith("quiet-menu-")) continue
                         add(setting.jsonName, setting.write())
                     }
                 })

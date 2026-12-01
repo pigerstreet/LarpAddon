@@ -3,6 +3,7 @@ package com.github.noamm9.utils
 import com.github.noamm9.NoammAddons
 import com.github.noamm9.event.EventBus
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
+import com.github.noamm9.event.impl.WorldChangeEvent
 import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.init.types.ISelfInit
 import net.minecraft.network.chat.Component
@@ -28,6 +29,9 @@ object ScoreboardUtils: ISelfInit {
                 is ClientboundSetPlayerTeamPacket -> listDirty = true
             }
         }
+        // fork: the cache used to survive a world change, so between joining a new run and its first scoreboard packet
+        // isAliveOnScoreboard answered from the previous world's sidebar
+        EventBus.register<WorldChangeEvent> { listDirty = true }
     }
 
     fun getLines(): List<Component> {

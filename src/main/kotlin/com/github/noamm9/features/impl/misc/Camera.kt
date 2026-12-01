@@ -1,17 +1,11 @@
 package com.github.noamm9.features.impl.misc
 
-import com.github.noamm9.NoammAddons
 import com.github.noamm9.config.types.SliderSetting
 import com.github.noamm9.config.types.ToggleSetting
-import com.github.noamm9.event.impl.GameStartEvent
 import com.github.noamm9.event.impl.MainThreadPacketReceivedEvent
 import com.github.noamm9.features.Feature
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.world.entity.Entity
-
-//#if LEGIT
-//!import java.util.*
-//#endif
 
 object Camera: Feature() {
     @JvmField var flashFullFright = false

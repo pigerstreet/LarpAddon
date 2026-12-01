@@ -189,8 +189,8 @@ identical.
 `findMimicRoom` was separate: it ran every tick for the whole of a floor 6 or 7 run until the mimic
 turned up, and each call rebuilt a list of every block entity in render distance before doing a block
 state lookup per entry. It is throttled to the same 250ms the tile scan already uses. Upstream has
-since made that call cheat-only (`76dc9d2a`); the throttle sits inside that guard, so the legit
-build returns before either of them.
+since made that call cheat-only (`76dc9d2a`), but the strict build draws the mimic on its map, so the
+guard is removed again and the throttled scan runs in both variants.
 
 These are modest savings rather than dramatic ones - the per-lookup cost is small, it is the
 repetition that adds up - but they cost nothing in behaviour.
@@ -546,9 +546,10 @@ from its own list of starred entity ids.
 | `features/impl/dungeon/StarMobESP.kt` | Cheat-only `Box ESP` toggle (on by default) and `Box Style` dropdown. A `RenderWorldEvent` handler draws a through-walls box for every id in `starMobs`, plus bats and fels while their toggles are on. |
 | `features/impl/dungeon/StarMobESP.kt` | With `Box ESP` on, the glow listener still sets the colour but cancels the event and clears the entity's glow flag, the way Box3D does. The render thread then draws no outline and Box3D draws no second box, while EntityCulling's cull thread still hears "glowing" (see the section above) and keeps the mob un-culled, so it keeps moving smoothly. |
 
-The legit build is untouched: it keeps the line-of-sight glow, which must not show through walls. With `Box ESP`
-off the feature behaves exactly as upstream's. If upstream edits this feature, the patch is the two settings, the
-cancel block in the glow listener, and the render handler - all inside `//#if CHEAT`.
+The legit build used to be untouched: it kept the line-of-sight glow, which must not show through walls. The strict
+build now draws the boxes there too (upstream's `76dc9d2a` gate is gone from `Box ESP`, the cancel block and the render
+handler alike - see "The strict build un-gates the boxes" below), so re-adding a `//#if CHEAT` around those three
+takes the feature away from the legit jar again. With `Box ESP` off the feature still behaves exactly as upstream's.
 
 ### Puzzle solver click colours each save to their own key
 
@@ -656,9 +657,11 @@ is a bug fix rather than a saving.
 LarpAddon builds two jars from one tree: `na.jar` (CHEAT) and `NoammAddons-*-legit.jar` (LEGIT), split by
 `//#if CHEAT` gates. The owner runs the CHEAT jar in `tung sahur` and the LEGIT jar in `tung sahur legit`, and from
 2026-12-01 **both are built and installed on every change**. The legit jar is the repo's own legit build, plus this
-fork's modifications, plus the cheat-only features that are client-side only. Every difference from the cheat jar
-sits behind `if (NoammAddons.isCheat)` (a compile-time constant), so the cheat jar's behaviour is unchanged by
-construction.
+fork's modifications, plus the cheat-only features that are client-side only. Every difference from the cheat jar is
+either a `//#if CHEAT` gate (which the cheat build never sees) or a branch on `NoammAddons.isCheat`, a per-variant
+value the preprocessor writes at build time - it is a `@JvmField var` with no writer anywhere, so the compiler cannot
+fold it. The cheat jar's behaviour is unchanged: its share of the diff is dead branches, comments, and one filter that
+returns `false` on its first line.
 
 **Built into the legit jar now** (their `//#if CHEAT` wrapper or block removed): `AutoGFS`, `TrevorHelper`,
 `HiddenMobs`, `IHateDoors`, `IHateDiorite`, `LavaToWater`, `SnappyTappy`, `ZeroPingCamera`; `StarMobESP` Box ESP +
@@ -681,20 +684,27 @@ Left-Click Etherwarp, and `/na swapmask`.
 
 **Close timing** (this replaces the previous "the legit jar keeps the auto-close features" patch): Instant Open stays
 in both jars; a leap or pet picked in the legit jar sets `clicked = true` instead of closing at once (upstream's own
-shape); the held leap click goes out 120-260 ms after the menu's contents arrive and its close 2-3 ticks after that;
-the loadout and wardrobe auto-closes go out 2-3 ticks late in the legit jar only, and only for the container that was
+shape); the held leap click goes out 80-160 ms after the menu's contents arrive and its close 1-2 ticks after that;
+the loadout and wardrobe auto-closes go out 1-2 ticks late in the legit jar only, and only for the container that was
 clicked; `Close Chest` stays immediate in both, because the open is cancelled and a late close would shut whatever menu
 the server has open by the time it lands. The cheat jar keeps every
-instant path.
+instant path. `ThreadUtils.scheduledTask(n)` fires n+1 ticks after the tick it is called in, so the expression is
+`(0 .. 1).random()`, not `1 + (0 .. 1).random()`.
 
 **Quiet menu** (`features/impl/misc/QuietMenu.kt`, strict build only): hides those eight features' ClickGui entries
 and the un-gated settings from their own pages, and mirrors one innocuous toggle for each onto the Camera page (Auto
 Refill, Animal Helper, Helper Accept, Helper Call, Show Invisible Mobs, Glass Doors, Glass Pillars, Clear Lava, Smooth
-Keys, Camera Prediction, Box ESP, Full Map, Split Outline, Chest Highlight, Click Through, Auto Draft, Auto Dialogue).
-The real setting stays authoritative: a tick resync overwrites a mirror from its target, so a config load cannot
-leave the two disagreeing. `ui/clickgui/components/CategoryPanel.kt` carries one filter line for the hidden entries. An `Advanced settings` switch in the same group puts every hidden setting (and the eight
-hidden feature entries) back on their own pages for editing, and hides them again when it is switched off; it is not
-persisted, so it always starts off.
+Keys, Camera Prediction, Box ESP, Phase Boxes, Full Map, Split Outline, Chest Highlight, Click Through, Auto Draft, Auto
+Dialogue). Settings that only exist as a dependent of a hidden one but get no mirror of their own are hidden in place:
+`StarMobESP` Box Style, `MapConfig` Mimic ESP Color, Undiscovered Room Tint and Undiscovered Room. The real setting stays
+authoritative: a tick resync overwrites a mirror from its target, so a config load cannot leave the two disagreeing.
+`ui/clickgui/components/CategoryPanel.kt` filters the hidden entries (cached, keyed on QuietMenu's generation, because a
+plain getter rebuilt the list several times a frame) and `ui/clickgui/ClickGuiScreen.kt` drops a settings window whose
+feature has just been hidden. An `Advanced settings` switch in the same group puts every hidden setting (and the eight
+hidden feature entries) back on their own pages for editing, and hides them again when it is switched off - setting each
+one's own `showIf` back with it, not just the switch. Neither the mirrors nor the switch persist: their `jsonName` carries
+a per-session UUID and `ConfigManager.save` skips the `quiet-menu-` prefix, so a saved value cannot come back on the next
+launch or through `/na config load`. A name that no longer resolves is logged once instead of failing silently.
 
 Notes for when this conflicts: in `Secrets.kt` keep `closeChest` and its `MainThreadPacketReceivedEvent.Pre` handler
 outside `//#if CHEAT` (the hitboxes stay inside); in `LeapMenu`/`PetMenu` keep the `if (NoammAddons.isCheat)` branch;

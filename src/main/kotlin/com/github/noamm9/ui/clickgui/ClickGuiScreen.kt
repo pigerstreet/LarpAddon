@@ -63,6 +63,9 @@ class ClickGuiScreen: Screen(Component.literal("ClickGUI")) {
         categoryPanels.forEach { if (it != draggingPanel) it.render(context, mX, mY) }
         draggingPanel?.render(context, mX, mY)
 
+        // fork: QuietMenu can hide a feature while its settings window is open ("Advanced settings" off); that window
+        // kept its real name and its settings on screen
+        configWindows.removeIf { com.github.noamm9.features.impl.misc.QuietMenu.hides(it.feature) }
         configWindows.forEachIndexed { index, window -> window.render(context, mX, mY, index == configWindows.lastIndex) }
 
         val cursor = configWindows.asReversed().firstNotNullOfOrNull { it.cursorAt(mX.toFloat(), mY.toFloat()) }

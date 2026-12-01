@@ -16,10 +16,15 @@ class DungeonMapWindow(feature: Feature): FeatureConfigWindow(feature) {
 
     override fun drawPreview(context: GuiGraphicsExtractor, x: Float, y: Float, width: Float, height: Float) {
         context.pose().pushMatrix()
-        context.pose().translate(mapX, mapY)
-        context.pose().scale(mapScale)
-        MapRenderer.draw(context, example = ! LocationUtils.inDungeon, extraInfo = true)
-        context.pose().popMatrix()
+        try {
+            context.pose().translate(mapX, mapY)
+            context.pose().scale(mapScale)
+            MapRenderer.draw(context, example = ! LocationUtils.inDungeon, extraInfo = true)
+        } finally {
+            // fork: a throw in MapRenderer.draw (a bad preview file, a decode failure) used to leave the pose pushed and
+            // every later 2D draw of the frame translated and scaled
+            context.pose().popMatrix()
+        }
     }
 
     override fun drawBackground(context: GuiGraphicsExtractor, x: Float, y: Float, width: Float, height: Float, color: Color) {
