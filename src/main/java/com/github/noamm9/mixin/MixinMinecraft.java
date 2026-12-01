@@ -172,7 +172,10 @@ public abstract class MixinMinecraft {
         // fork's and stays: this still runs only for an entity the event said should glow.
         //!if ((canceled || wants) && ! LegitEntityVisibility.isVisible(this.player, entity)) {
         //!    ((IGlowingEntity) entity).noammaddons$isGlowing(false);
-        //!    return original;
+        //!    // a cancelled glow is a box the feature draws itself, so the render thread must draw no outline and
+        //!    // EntityCulling's own thread must not cull the entity - a culled entity has no box behind a wall.
+        //!    // Anything else keeps upstream's legit answer: the glow is dropped and culling is left alone.
+        //!    return canceled ? ! ((Minecraft) (Object) this).isSameThread() : original;
         //!}
         // fork: same answer as the cheat branch above. Box ESP cancels the glow and draws its own boxes from
         // entitiesForRendering(), and a bare `false` let EntityCulling drop the entity, so the box vanished too.

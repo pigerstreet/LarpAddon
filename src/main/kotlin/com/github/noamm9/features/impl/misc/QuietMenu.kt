@@ -83,9 +83,14 @@ object QuietMenu: ISelfInit {
                 continue
             }
 
-            val real = FeatureManager.features.asSequence()
-                .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
-                .firstOrNull() ?: continue
+            // the owner's own settings first: several features share a jsonName (`Phase` exists eight times), so a
+            // global scan alone would bind whichever feature comes first; MapConfig is a SettingProvider rather than
+            // a Feature, so its settings (carried by DungeonMap) need the fallback
+            val real = FeatureManager.features.find { it::class.java.simpleName == entry.owner }
+                ?.getSettingByName(entry.setting) as? ToggleSetting
+                ?: FeatureManager.features.asSequence()
+                    .mapNotNull { it.getSettingByName(entry.setting) as? ToggleSetting }
+                    .firstOrNull() ?: continue
             entry.real = real
             real.visibility = { false }
 
