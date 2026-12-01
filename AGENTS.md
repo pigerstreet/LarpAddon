@@ -25,11 +25,15 @@ current branch tracks `26.1.2` on both.
 
 ## Commands
 
-**Build** (must use JDK 25; the path is stable on this machine):
+**Build** (must use JDK 25; the path is stable on this machine). Name the 26.2 project: upstream's multiversion merge
+added `versions/26.3` and `stonecutter.gradle.kts` now says `active "26.3"`, so a bare `build` assembles 26.3 (whose
+sources do not compile here) and never writes `na.jar` — the fork's rename is guarded on `minecraft_version == "26.2"`:
 
 ```sh
-JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-25-amd64-windows.2 ./gradlew build
+JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-25-amd64-windows.2 ./gradlew :26.2:build
 ```
+
+`./gradlew :26.2:jarCheat :26.2:jarLegit` is the narrower form (no tests) and is what `tests/scratch/*build.sh` uses.
 
 `./gradlew compileKotlin` alone works on JDK 21 but **skips the Java mixins** — not enough to verify a change.
 
