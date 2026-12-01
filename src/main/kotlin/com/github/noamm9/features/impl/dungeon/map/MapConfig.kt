@@ -14,11 +14,7 @@ object MapConfig: SettingProvider {
 
     val mapEnabled by ToggleSetting("Map Enabled", true).section("General")
 
-    //#if CHEAT
     val dungeonMapCheater by ToggleSetting("Cheater Map", false)
-    //#else
-    //!val dungeonMapCheater by ToggleSetting("Legit", false).hidden().jsonName(UUID.randomUUID().toString())
-    //#endif
 
     val mapHideInBoss by ToggleSetting("Hide In Boss", false)
     val mapExtraInfo by ToggleSetting("Show Extra Info Under Map", false)
@@ -55,13 +51,11 @@ object MapConfig: SettingProvider {
     val predictionOneByOneChance by SliderSetting("1x1 Room Chance", 70, 0, 100, 1, "%").withDescription("How sure the prediction has to be that a tile is a normal 1x1 room before it is drawn greyed out.").showIf { roomPrediction.value }
     val predictionExactRooms by ToggleSetting("Exact Last Rooms", true).withDescription("Once the secrets the tab list counts leave only one way for the last rooms to be (their size, place and name), they are drawn in full with their name and secrets.").showIf { roomPrediction.value }
 
-    //#if CHEAT
     val mimicEsp by ToggleSetting("Mimic ESP")
     val mimicEspColor by ColorSetting("Mimic ESP Color", Color(255, 0, 0, 50), true).showIf { mimicEsp.value }
     val highlightMimicRoom by ToggleSetting("Highlight Mimic Room", true)
     /// fork: the cheater map shows every split from the start, so outline the one your class takes (Bers biggest, Tank smallest, the rest blood rush).
     val classSplitHighlight by ToggleSetting("Class Split Highlight", true).withDescription("Outlines the split your class takes in your class colour: Berserk the biggest, Tank the smallest left, Mage the one with blood. Archer and Healer too until the blood room opens, then Archer the split off the fairy room and Healer the biggest split.").showIf { dungeonMapCheater.value }
-    //#endif
 
     val playerNames by DropdownSetting("Show Player Names", 0, listOf("Off", "Holding Leap", "Always")).section("Players")
     val playerHeadScale by SliderSetting("Player Heads Scale", 1f, 0.3f, 1.5f, 0.1f)
@@ -75,9 +69,7 @@ object MapConfig: SettingProvider {
 
     val colorUnopened by ColorSetting("Unopened Room", Color(65, 65, 65), true).section("Room Colors")
 
-    //#if CHEAT
     val colorMimic by ColorSetting("Mimic Room", Color(255, 0, 0), true).showIf { highlightMimicRoom.value }
-    //#endif
 
     val colorBlood by ColorSetting("Blood Room", Color(255, 0, 0), true)
     val colorFairy by ColorSetting("Fairy Room", Color(242, 127, 165), true)

@@ -54,13 +54,11 @@ object StarMobESP: Feature(
     private val batColor by ColorSetting("Bat Color", Color.GREEN, false).withDescription("The color used for highlighted bats.").showIf { espBats.value }
     private val felColor by ColorSetting("Fel Color", Color.PINK, false).withDescription("The color used for fels, starred or not.")
 
-    //#if CHEAT
     /// fork: OdinClient's way of drawing these. A glow only exists while Minecraft is drawing the entity, so
     /// render distance, EntityCulling and every other renderer that skips a mob took its highlight with it.
     /// This draws a box straight from the mobs this feature already tracks, every frame, through walls.
     private val boxEsp by ToggleSetting("Box ESP", true).section("Render").withDescription("Draws boxes from the tracked mobs directly, so they show through walls at any distance. Off uses glow.")
     private val boxStyle by DropdownSetting("Box Style", 0, listOf("Outline", "Fill", "Filled Outline")).showIf { boxEsp.value }
-    //#endif
 
     /// upstream 383abb19: only the dungeon bat health values, so spirit sceptre bats are not highlighted
     private val fakeMiniRooms = setOf("Duncan", "Balcony", "Wizard", "Pit", "Waterfall", "Atlas", "Chambers", "Layers", "Perch", "Golden Oasis") // thanks clear sim
@@ -148,7 +146,6 @@ object StarMobESP: Feature(
 
             event.color = if (event.entity.id in starMobs) starColor(event.entity) else getColor(event.entity) ?: return@register
 
-            //#if CHEAT
             /// fork: with Box ESP on the box below is the highlight, so the glow is still answered - which keeps
             /// EntityCulling from culling the mob and freezing its movement - but cancelled, the same way Box3D
             /// does it: the render thread then draws no outline, and Box3D, which skips cancelled events, draws
@@ -157,10 +154,8 @@ object StarMobESP: Feature(
                 (event.entity as IGlowingEntity).`noammaddons$isGlowing`(false)
                 event.isCanceled = true
             }
-            //#endif
         }
 
-        //#if CHEAT
         register<RenderWorldEvent> {
             if (! boxEsp.value || ! LocationUtils.inDungeon || inBoss) return@register
             val outline = boxStyle.value.equalsOneOf(0, 2)
@@ -174,7 +169,6 @@ object StarMobESP: Feature(
             for (id in starMobs) level.getEntity(id)?.let { draw(it, starColor(it)) }
             if (espBats.value || espFels.value) for (entity in level.entitiesForRendering()) getColor(entity)?.let { draw(entity, it) }
         }
-        //#endif
     }
 
     /// upstream fd87a324: a starred fel is drawn in the Fel Color instead of the star mob color.

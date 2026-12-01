@@ -19,7 +19,6 @@ object DungeonMap: Feature(), IFeatureWindow {
         configSettings.addAll(MapConfig.configSettings)
         hudElements.add(MapRenderer)
 
-        //#if CHEAT
         register<RenderWorldEvent> {
             if (! LocationUtils.inDungeon || LocationUtils.inBoss) return@register
 
@@ -32,6 +31,5 @@ object DungeonMap: Feature(), IFeatureWindow {
                 }
             }
         }
-        //#endif
     }
 }

@@ -30,7 +30,6 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
     private val soundConfig = createSoundSettings("Sound", SoundEvents.NOTE_BLOCK_HARP.value()) { customSound.value }
     private var nextSound: Pair<Vec3, Identifier>? = null
 
-    //#if CHEAT
     private val preventMine by ToggleSetting("Prevent Mine").jsonName("Prevent Secret Mine").withDescription("Prevents you from breaking blocks that can't be broken.")
     private val preventMiningWithoutCharges by ToggleSetting("Prevent Mine Without Charges").withDescription("Prevents you from breaking blocks when your breaker is out of charges")
 
@@ -41,7 +40,6 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
 
     private var charges = maxCharges
     private var lastRegen = System.currentTimeMillis()
-    //#endif
 
     override fun init() {
         register<PlayerInteractEvent.LEFT_CLICK.BLOCK>(priority = EventPriority.LOW) {
@@ -52,7 +50,6 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
             nextSound = event.pos.center to state.soundType.breakSound.location
         }
 
-        //#if CHEAT
         register<PlayerInteractEvent.LEFT_CLICK.BLOCK> {
             if (! preventMine.value) return@register
             if (! LocationUtils.inDungeon) return@register
@@ -72,7 +69,6 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
             if (getCharges() > 0) return@register
             event.isCanceled = true
         }
-        //#endif
     }
 
     @JvmStatic
@@ -90,7 +86,6 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
         return true
     }
 
-    //#if CHEAT
     @JvmStatic
     fun onHitBlock(pos: BlockPos) {
         if (! enabled) return
@@ -118,5 +113,4 @@ object BreakerHelper: Feature("Utilities for Dungeon Breaker") {
         Blocks.SKELETON_SKULL, Blocks.SKELETON_WALL_SKULL, Blocks.WITHER_SKELETON_SKULL, Blocks.WITHER_SKELETON_WALL_SKULL,
         Blocks.DISPENSER, Blocks.HOPPER, Blocks.DROPPER
     )
-    //#endif
 }
