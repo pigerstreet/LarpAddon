@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.visual
 
+import com.github.noamm9.NoammAddons
 import com.github.noamm9.compat.KEYBOARD_TYPE
 import com.github.noamm9.compat.isKeyDown
 import com.github.noamm9.config.types.*
@@ -314,8 +315,9 @@ object PetMenu: Feature("Replaces the Pets inventory with a custom pet wheel."),
 
         lastClickAt = now
         GuiUtils.clickSlot(slotIndex, GuiUtils.ButtonType.LEFT)
-        // fork: close at once in the legit jar too, same as the cheat jar; see FORK.md
-        player.closeContainer()
+        // fork: the cheat jar closes at once, like the click; the legit jar leaves the close to the next keyboard
+        // press, so the menu is not shut in the same instant it was clicked.
+        if (NoammAddons.isCheat) player.closeContainer() else clicked = true
     }
 
     private fun wheelLayout(segmentCount: Int): WheelLayout {

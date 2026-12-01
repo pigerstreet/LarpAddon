@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.dungeon
 
+import com.github.noamm9.NoammAddons
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
@@ -124,8 +125,15 @@ object Secrets: Feature(), IFeatureWindow {
             val packet = event.packet as? ClientboundOpenScreenPacket ?: return@register
             if (! packet.type.equalsOneOf(MenuType.GENERIC_9x3, MenuType.GENERIC_9x6)) return@register
             if (! packet.title.unformattedText.equalsOneOf("Chest", "Large Chest")) return@register
-            ServerboundContainerClosePacket(packet.containerId).send()
+            val containerId = packet.containerId
+            // fork: the cheat jar closes the chest at once; the legit jar closes it a couple of ticks later.
+            if (NoammAddons.isCheat) {
+                ServerboundContainerClosePacket(containerId).send()
+                event.isCanceled = true
+                return@register
+            }
             event.isCanceled = true
+            ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { ServerboundContainerClosePacket(containerId).send() }
         }
 
         //#if CHEAT

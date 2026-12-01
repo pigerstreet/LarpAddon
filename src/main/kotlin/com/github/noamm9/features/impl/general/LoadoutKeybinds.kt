@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.general
 
+import com.github.noamm9.NoammAddons
 import com.github.noamm9.config.types.KeybindSetting
 import com.github.noamm9.config.types.MultiCheckboxSetting
 import com.github.noamm9.config.types.ToggleSetting
@@ -75,7 +76,9 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
             val packet = event.packet as? ClientboundOpenScreenPacket ?: return@register
             if (! packet.title.unformattedText.matches(loadoutMenuRegex)) return@register
 
-            player.closeContainer()
+            // fork: the cheat jar closes the re-opened menu at once; the legit jar closes it a couple of ticks later.
+            if (NoammAddons.isCheat) player.closeContainer()
+            else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
             pendingAutoClose = false
         }
 
@@ -122,7 +125,10 @@ object LoadoutKeybinds: Feature("Allows you to bind SkyBlock loadout slots to yo
                 mc.gui.screen()?.onClose()
                 return
             }
-            player.closeContainer()
+            // fork: the cheat jar closes on the click; the legit jar closes a couple of ticks later, so the menu is
+            // not shut in the same instant the equip was clicked.
+            if (NoammAddons.isCheat) player.closeContainer()
+            else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
             ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
             pendingAutoClose = true
         }

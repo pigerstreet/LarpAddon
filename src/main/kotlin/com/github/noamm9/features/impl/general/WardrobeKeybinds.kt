@@ -2,6 +2,7 @@ package com.github.noamm9.features.impl.general
 
 //#if CHEAT
 //#endif
+import com.github.noamm9.NoammAddons
 import com.github.noamm9.config.types.KeybindSetting
 import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.*
@@ -69,7 +70,9 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
             if (! packet.title.unformattedText.matches(wardrobeMenuRegex)) return@register
 
             pendingAutoClose = false
-            player.closeContainer()
+            // fork: the cheat jar closes the re-opened menu at once; the legit jar closes it a couple of ticks later.
+            if (NoammAddons.isCheat) player.closeContainer()
+            else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
         }
 
         register<ContainerEvent.Keyboard> {
@@ -116,7 +119,10 @@ object WardrobeKeybinds: Feature("Make it possible to bind armor slots to your k
             mc.gui.screen()?.onClose()
             return
         }
-        player.closeContainer()
+        // fork: the cheat jar closes on the click; the legit jar closes a couple of ticks later, so the menu is not
+        // shut in the same instant the equip was clicked.
+        if (NoammAddons.isCheat) player.closeContainer()
+        else ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
         ThreadUtils.setTimeout(3000) { pendingAutoClose = false }
         pendingAutoClose = true
     }

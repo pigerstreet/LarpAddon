@@ -1,9 +1,11 @@
 package com.github.noamm9.features.impl.dungeon
 
+import com.github.noamm9.NoammAddons
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.features.impl.dungeon.leapmenu.LeapMenu
 import com.github.noamm9.mixin.IMinecraft
 import com.github.noamm9.utils.ChatUtils
+import com.github.noamm9.utils.ThreadUtils
 import com.github.noamm9.utils.containsOneOf
 import com.github.noamm9.utils.dungeons.DungeonListener
 import com.github.noamm9.utils.items.ItemUtils.skyblockId
@@ -153,9 +155,28 @@ object InstantLeap {
             it.item.`is`(Items.PLAYER_HEAD) && it.item.hoverName.string.substringAfter(' ').equals(name, true)
         } ?: return
         queued = null
+        // fork: the cheat jar clicks and closes at once; the legit jar clicks a human moment later and closes a
+        // couple of ticks after that. The pick is captured here, so it fires once even though `queued` is cleared.
+        if (! NoammAddons.isCheat) {
+            val clickSlot = slot.index
+            val containerId = screen.menu.containerId
+            ThreadUtils.setTimeout(120L + (0L .. 140L).random()) { clickLater(name, clickSlot, containerId) }
+            return
+        }
         LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
         mc.gameMode?.handleContainerInput(screen.menu.containerId, slot.index, 0, ContainerInput.PICKUP, player)
         player.closeContainer()
+        ChatUtils.modMessage("Teleporting to $name.")
+    }
+
+    /// fork: the legit jar's click, 120-260 ms after the menu's contents arrived, and the close 2-3 ticks behind it.
+    private fun clickLater(name: String, slotIndex: Int, containerId: Int) {
+        val player = mc.player ?: return
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
+        if (screen is Predicted || screen.menu !== player.containerMenu || screen.menu.containerId != containerId) return
+        LeapDebug.log { "CLICK head of $name in ${screen.title.string}" }
+        mc.gameMode?.handleContainerInput(containerId, slotIndex, 0, ContainerInput.PICKUP, player)
+        ThreadUtils.scheduledTask(2 + (0 .. 1).random()) { mc.player?.closeContainer() }
         ChatUtils.modMessage("Teleporting to $name.")
     }
 

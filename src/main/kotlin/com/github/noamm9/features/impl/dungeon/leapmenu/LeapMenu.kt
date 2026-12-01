@@ -353,8 +353,9 @@ object LeapMenu: Feature("Custom Leap Menu and leap message"), ICustomMenu {
         // fork: a pick on Instant Open's stand-in is held for the real menu, which closes itself after the click.
         if (mc.gui.screen() is InstantLeap.Predicted) return InstantLeap.hold(entry.player.name)
         GuiUtils.clickSlot(entry.slotIndex, GuiUtils.ButtonType.LEFT)
-        // fork: close at once in the legit jar too, same as the cheat jar; see FORK.md
-        player.closeContainer()
+        // fork: the cheat jar closes at once, like the click; the legit jar leaves the close to the next keyboard
+        // press, so the menu is not shut in the same instant it was clicked.
+        if (NoammAddons.isCheat) player.closeContainer() else clicked = true
     }
 
     fun odinSorting(teammates: List<DungeonPlayer>): Array<out DungeonPlayer?> {
