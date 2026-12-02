@@ -75,16 +75,22 @@ object DoorESP: Feature(
             val outline = mode.value != 1
             val fill = mode.value != 0
 
+            val fairyEntrance = if (StreamerMode.cheatVisual) DungeonScanner.doorTiles.find(DungeonTree::isFairyEntrance) else null
+            val fairyEntered = fairyEntrance?.roomTiles?.find { it.data.type == RoomType.FAIRY }
+                ?.state?.equalsOneOf(RoomState.UNDISCOVERED, RoomState.UNOPENED) == false
+
             for (tile in DungeonScanner.doorTiles) {
                 if (tile.type == DoorType.ENTRANCE) continue
                 val isFairy = (StreamerMode.cheatVisual || ScanUtils.currentRoom?.name == "Fairy") && DungeonTree.isFairy(tile)
-                val isFairyEntrance = StreamerMode.cheatVisual && DungeonTree.isFairyEntrance(tile)
-                val isFairyDoor = isFairyEntrance || StreamerMode.cheatVisual && DungeonTree.isFairyExit(tile)
-                val opened = if (isFairyEntrance) tile in passedDoors else tile.opened
+                val isFairyEntrance = tile == fairyEntrance
+                val isFairyExit = StreamerMode.cheatVisual && DungeonTree.isFairyExit(tile)
+                val isFairyDoor = isFairyEntrance || isFairyExit
+                val opened = if (isFairyEntrance) fairyEntered else tile.opened
+                val state = if (isFairyExit) fairyEntrance?.state ?: tile.state else tile.state
 
                 if (! opened && (tile.type.equalsOneOf(DoorType.BLOOD, DoorType.WITHER) || isFairyDoor)) {
                     if (! brDoors.value) continue
-                    if (hideBrDoors && tile.state == RoomState.UNDISCOVERED && ! isFairy && ! (isFairyDoor && highlightAllDoors.value)) continue
+                    if (hideBrDoors && state == RoomState.UNDISCOVERED && ! isFairy && ! (isFairyDoor && highlightAllDoors.value)) continue
 
                     val color = when {
                         isFairyEntrance -> fairyDoorColor
