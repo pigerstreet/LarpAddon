@@ -286,6 +286,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     fun renderTerminal(ctx: GuiGraphicsExtractor, handler: Terminal, items: Map<Int, ItemStack>) {
         Resolution.push(ctx)
+        TermSpeedAids.drawBackgroundDim(ctx) /// fork: Research Aids' Dim Background Behind Terminal
         // fork: a throw while drawing (an unstable solution list, a draw call) must not leave Resolution and the pose pushed
         var posePushed = false
         try {
@@ -374,6 +375,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     fun drawBlank(ctx: GuiGraphicsExtractor) {
         val (gridWidth, gridHeight) = blankGrids[blankSize.value.coerceIn(0, blankGrids.lastIndex)]
         Resolution.push(ctx)
+        TermSpeedAids.drawBackgroundDim(ctx) /// fork: Research Aids, so the dim does not blink off before Hypixel's window arrives
         var posePushed = false
         try {
             val uiScale = 3f * scale.value

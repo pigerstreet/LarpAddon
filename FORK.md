@@ -1549,3 +1549,32 @@ Ported from engineerClient (`0a2b0a4d`, `7757ca77`, `3ee3bab9`), all in `floor7/
 - **Simulator Worst RNG** (`TerminalSolver.simWorstRng`, default off): worst-case boards in all six sims; sim only.
 
 Notes for when this conflicts: `ClickLimit.kt` and the `*Sim` helpers are new code; the upstream-file edits are the `tick()` call, the `expired()` call, three guarded lines in `TerminalClick.send()`, and the `hit()` branch in `TerminalListener`.
+
+## Terminals: EC research speed aids (update 285b)
+
+Ported from engineerClient's Terminals -> Research-Backed Speed Aids (`TermSpeedAids.kt` there). Drawing and sound only, so
+none of it is behind `isCheat`; every toggle is a TerminalSolver setting in the new "Research Aids" section and starts OFF.
+They run in real terminals and in the simulator, because both go through `TerminalSolver.renderTerminal` and `osuClick`.
+
+- **Next-Target Path Lines** (+ colours, thickness): lines from the hovered slot (else the last click, else the grid centre)
+  through the next three targets; Numbers in order, everything else greedy nearest neighbour.
+- **Highlight Next Target Only:** every solution slot but the first path target is drawn dimmed (Red-Green, Colors, Start-With,
+  Rubix; not Numbers or Melody). A hovered valid slot stays bright.
+- **Hover Confirmation Outline** (+ colour): border on the hovered clickable slot, or Melody's hovered button.
+- **High-Contrast Numbers Colors** (+ `Contrast: Own 3 Colors`, Contrast 1-3): Numbers' three panes use a fixed yellow/cyan/blue
+  palette with dark digits on the bright ones (WCAG test); with the toggle, your own three colours and the same dark-digit rule.
+  EC's fourth shade does not exist here (LarpAddon draws three panes). Dark digits do not apply to the Osu! style's skin digits.
+- **Rubix Direction Symbols:** "+n" instead of "n" on a left-click tile, a green left edge there and a red right edge on a minus tile.
+- **Melody Countdown Metronome / Approach Bar:** tick at 2 and 1 steps from the column and a pling on it; a filling bar on the
+  active button. LarpAddon keeps no pane direction, so `TermSpeedAids.onMelodyPointer` tracks it from the pointer updates.
+- **Rising Progress Click Pitch:** an extra pitched sound per click from `maxClicks() - completedClicks()`. Not for Melody.
+- **Dim Background Behind Terminal:** a 65% black fill before the solver draws, also on the Open GUI Instantly blank screen.
+- **Not ported:** EC's Click-Limit Budget Bar (excluded by request; `ClickLimit` is untouched).
+
+Notes for when this conflicts: `TermSpeedAids.kt` and its test are new files. The edits to upstream files are: the settings
+block after `wrongColor` in TerminalSolver; `drawSlot` is now a one-line wrapper over `drawSlotRaw` (the old body); in
+`renderTerminal` the `primary`/`dimming` lines around `handler.renderSlot`, the `TermSpeedAids.draw` line after
+`handler.render`, and `drawBackgroundDim` after `Resolution.push` (also in `drawBlank`); `TermSpeedAids.onClick` as the first line
+of `osuClick`; `TermSpeedAids.reset()` in `resetLayout`; `drawCenteredText` gained a trailing `textColor` parameter;
+NumberTerminal's colour/`drawCenteredText` calls, RubixTerminal's text and accent line, and one `onMelodyPointer` line in
+MelodyTerminal.onSlotUpdate. If `drawSlot` or `renderTerminal` is reorganised upstream, re-apply those lines; the helpers need no change.
