@@ -600,6 +600,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         cachedMinRow = null
         hoveredSlot = null
         resetOsu()
+        TermSpeedAids.reset()
     }
 
     /// fork: the osu! hitsound used to ride only the click packet, so a click that drew its hit but sent no packet (or whose
@@ -643,6 +644,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     /// both call this). A click off the solution is a miss; Melody's hover index is a button, not a grid slot, and its button
     /// only counts when the indicator is on the column.
     fun Terminal.osuClick(click: TerminalClick?) {
+        TermSpeedAids.onClick(this, click) /// fork: Research Aids (Rising Progress Click Pitch, last click for the path); runs for every style
         if (slotStyle.value != 3) return
         if (this is MelodyTerminal) {
             val button = hoveredButton ?: return
