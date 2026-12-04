@@ -358,6 +358,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
 
         handler.render(ctx, solutionColor.value, ::slotPos, mx, my, ::hoveredSlot)
+        TermSpeedAids.draw(ctx, handler, ::slotPos, hoveredSlot) /// fork: Research Aids (path lines, hover outline, Melody approach bar)
         drawOsuOverlay(ctx, handler, ::slotPos, mx, my, width, height, pad)
 
         } finally {
