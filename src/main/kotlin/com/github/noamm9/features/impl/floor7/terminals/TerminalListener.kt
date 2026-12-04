@@ -113,6 +113,7 @@ object TerminalListener: ISelfInit {
         }
 
         EventBus.register<TickEvent.Server> {
+            TerminalClicks.tick() /// fork: first, so the count also runs while no terminal is open
             if (interactCooldown > 0) interactCooldown --
             InstantGui.tick() /// fork
 
@@ -121,7 +122,7 @@ object TerminalListener: ISelfInit {
 
             // fork: engineerClient's timeout model. Only the clicks nothing answered are undone and re-offered; the old
             // code cleared every in-flight click on one fixed poll, so a click the server had taken could be sent again.
-            val expired = TerminalClicks.expired(TerminalSolver.breakTimeout.value.toLong())
+            val expired = TerminalClicks.expired()
             if (expired.isEmpty()) return@register
             ChatUtils.debug("terminal", "click not answered, re-offering ${expired.map { it.slotId }}")
 
