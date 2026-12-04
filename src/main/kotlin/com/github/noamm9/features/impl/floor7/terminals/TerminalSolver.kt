@@ -92,7 +92,6 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     /// fork: osu! tints a hit circle with the combo colour; off draws the skin's own (white) circles, which loses the solver's colours
     private val osuTint by ToggleSetting("Osu! Tint Circles", true).withDescription("Colour the osu! circles with the solver colours. Off draws the skin's own circles.").showIf { slotStyle.value == 3 }
     val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
-    val breakTimeout by SliderSetting("Break Timeout", 500, 300, 800, 50, "ms").withDescription("How long should the solver wait for a click to be confirmed by hypixel")
     val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
     val heldClickDelay by SliderSetting("Held Click Delay", 90, 50, 250, 5, "ms").withDescription("Minimum time between clicks while holding the drop key or right click. Raise it if the server sometimes doesn't count a click; Max CPS still applies if it is slower.")
     val holdRightClick by ToggleSetting("Hold Right Click", false).withDescription("Holding right click clicks the terminal at Max CPS, like holding the drop key")
@@ -423,7 +422,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     }
 
     /// fork: a hit is a click, recorded when it happens. It used to be inferred from a slot leaving the solution, which
-    /// drew the "300" a second time when Hypixel confirmed a click later than Break Timeout.
+    /// drew the "300" a second time when Hypixel confirmed a click later than the click timeout.
     private fun noteOsuHit(gridSlot: Int) {
         val now = System.currentTimeMillis()
         val gap = if (osuLastHitAt == 0L) 0L else now - osuLastHitAt
