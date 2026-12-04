@@ -93,6 +93,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val osuTint by ToggleSetting("Osu! Tint Circles", true).withDescription("Colour the osu! circles with the solver colours. Off draws the skin's own circles.").showIf { slotStyle.value == 3 }
     val fcDelay by RangeSliderSetting("First Click delay", 350 to 350, 0, 400, 5, "ms").withDescription("The delay for how long a terminal will block clicks when you open it").jsonName("FCD-Random")
     val maxCps by SliderSetting("Max CPS", 15, 1, 20, 1, " CPS").withDescription("How many drop button presses should register in a second")
+    /// fork: ported from Engineer Client's Click Limit; see ClickLimit.
+    val clickLimit by ToggleSetting("Click Limit", false).withDescription("Hypixel takes 5 terminal clicks per 10 server ticks; a click it would drop isn't sent.")
     val heldClickDelay by SliderSetting("Held Click Delay", 90, 50, 250, 5, "ms").withDescription("Minimum time between clicks while holding the drop key or right click. Raise it if the server sometimes doesn't count a click; Max CPS still applies if it is slower.")
     val holdRightClick by ToggleSetting("Hold Right Click", false).withDescription("Holding right click clicks the terminal at Max CPS, like holding the drop key")
     private val backgroundColor by ColorSetting("Background Color", Color(0, 0, 0, 100))
@@ -639,6 +641,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
 
     private fun Terminal.click() {
         if (TerminalListener.checkFcDelay()) return
+        if (ClickLimit.blocks()) return
         val click = hoveredClick()
         // osuClick first: it arms osuSoundPending, so the packet's own click sound (PacketEvent.Sent fires inside send) skips its duplicate
         osuClick(click)

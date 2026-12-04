@@ -92,7 +92,7 @@ enum class TerminalSection(val taskCount: Int, val reqTerminals: Int) {
     }
 
     companion object {
-        private val TaskCompletedRegex = Regex("^(\\w{1,16}) (activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)$")
+        internal val TaskCompletedRegex = Regex("^(\\w{1,16}) (activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)$")
         fun resetAll() = entries.forEach(TerminalSection::reset)
     }
 }

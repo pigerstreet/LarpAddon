@@ -31,7 +31,8 @@ object ServerTickFixer: ISelfInit {
     @Volatile private var postedTicks = 0L
     @Volatile private var pendingSkips = 0L
     @Volatile private var usingPings = true
-    @Volatile private var worldHasPings = false
+    @Volatile var worldHasPings = false
+        private set /// fork: read by ClickLimit
 
     override fun init() {
         EventBus.register<WorldChangeEvent> { resetWorld() }

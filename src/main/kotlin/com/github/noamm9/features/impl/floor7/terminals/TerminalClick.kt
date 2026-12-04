@@ -19,6 +19,7 @@ data class TerminalClick(val slotId: Int, val btn: Int = 0) {
         // fork: only while the live menu is the terminal's. The cached id alone could point a click at a window the
         // server no longer has open (the old code sent with the cached id regardless)
         if (menu.containerId != windowId) return
+        if (ClickLimit.blocks()) return /// fork: Click Limit (also covers AutoTerminal)
         val stateId = menu.stateId
 
         ServerboundContainerClickPacket(
@@ -29,6 +30,7 @@ data class TerminalClick(val slotId: Int, val btn: Int = 0) {
             Int2ObjectOpenHashMap(),
             HashedStack.create(ItemStack.EMPTY, connection.decoratedHashOpsGenenerator())
         ).send()
+        ClickLimit.sent()
 
         ChatUtils.debug("terminal", "Clicked $slotId on ${TerminalListener.currentHandler?.displayName}")
 
