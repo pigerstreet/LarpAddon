@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.floor7.terminals.impl
 
+import com.github.noamm9.features.impl.floor7.terminals.TermSpeedAids
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
 import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -70,6 +71,8 @@ object RubixTerminal: Terminal() {
         // fork: the Osu! style always rings a negative circle in red, whatever Rubix: Negative is set to
         val color = if (click.btn > 0) TerminalSolver.positiveColor.value else if (TerminalSolver.osuStyle) Color(205, 0, 0, 255) else TerminalSolver.negativeColor.value
         TerminalSolver.drawSlot(ctx, x, y, color)
-        TerminalSolver.drawCenteredText(ctx, "${click.btn}", x, y)
+        val symbols = TerminalSolver.researchRubixSymbols.value // fork: Research Aids' Rubix Direction Symbols
+        TerminalSolver.drawCenteredText(ctx, if (symbols && click.btn > 0) "+${click.btn}" else "${click.btn}", x, y)
+        TermSpeedAids.drawRubixAccent(ctx, click.btn, x, y)
     }
 }
