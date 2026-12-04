@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.floor7.terminals.sim
 
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
+import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import com.github.noamm9.features.impl.floor7.terminals.impl.StartWithTerminal
 import com.github.noamm9.utils.items.ItemUtils.hasGlint
 import net.minecraft.core.component.DataComponents
@@ -18,6 +19,9 @@ object StartWithSim: SimTerminal(StartWithTerminal) {
             .filterValues { it.size >= 2 }
     }
 
+    /** Hypixel's measured max is 12 matching items, spread over the 7x3 grid (grid slots, same layout as EC). */
+    val worstSlots = setOf(10, 12, 14, 16, 20, 22, 24, 28, 30, 32, 34, 19)
+
     private var letter = 'a'
 
     override fun setup(): String {
@@ -25,8 +29,10 @@ object StartWithSim: SimTerminal(StartWithTerminal) {
         val matching = itemsByLetter.getValue(letter)
 
         val first = gridSlots.random()
+        val worst = if (TerminalSolver.simWorstRng.value) worstSlots else null
         for (slot in gridSlots) {
-            if (slot != first && Math.random() <= 0.65) continue
+            if (worst != null) { if (slot !in worst) continue }
+            else if (slot != first && Math.random() <= 0.65) continue
             items[slot] = matching.random().copy()
         }
 

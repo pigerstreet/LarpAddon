@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.floor7.terminals.sim
 
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
+import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import com.github.noamm9.features.impl.floor7.terminals.impl.MelodyTerminal
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -19,9 +20,9 @@ object MelodySim: SimTerminal(MelodyTerminal) {
 
     override fun setup(): String {
         row = rows.first
-        correct = columns.random()
         current = columns.first
         direction = 1
+        correct = newTarget()
         ticks = 0
         (0 .. 4).forEach(::createRow)
         return "Click the button on time!"
@@ -43,13 +44,37 @@ object MelodySim: SimTerminal(MelodyTerminal) {
             return emptyList()
         }
 
-        correct = columns.random()
+        correct = newTarget()
         ticks = - MOVE_INTERVAL / 3
         row ++
         return listOf(0, row - 1, row, 4).distinct().flatMap(::createRow)
     }
 
     override fun isSolved() = row > rows.last
+
+    private fun newTarget() = if (TerminalSolver.simWorstRng.value) worstTarget(current, direction) else columns.random()
+
+    /** The column that takes the most steps to reach from [at] heading [heading] (bouncing between columns 1 and 5), never [at]. */
+    fun worstTarget(at: Int, heading: Int): Int {
+        var bestCol = if (at == 1) 5 else 1
+        var bestSteps = - 1
+        for (col in columns) {
+            if (col == at) continue
+            var p = at
+            var d = heading
+            var steps = 0
+            while (p != col && steps < 16) {
+                p += d
+                if (p == columns.first || p == columns.last) d = - d
+                steps ++
+            }
+            if (steps > bestSteps) {
+                bestSteps = steps
+                bestCol = col
+            }
+        }
+        return bestCol
+    }
 
     private fun createRow(r: Int) = (0 .. 8).flatMap { col -> set(r * 9 + col, ItemStack(itemAt(r, col))) }
 

@@ -63,6 +63,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     }
 
     val simAutoNext by ToggleSetting("Simulator Auto Next").hidden()
+    /// fork: ported from Engineer Client's Simulator Worst RNG (simulator only, never touches a real terminal)
+    val simWorstRng by ToggleSetting("Simulator Worst RNG", false).withDescription("Terminal Simulator only: deals the worst realistic boards (all panes off, balanced Rubix, zig-zag Numbers, spread Select All / Starts With, longest Melody target).")
 
     private val soundsEnabled by ToggleSetting("Terminal Sounds", true).section("Sounds")
     private val clickSound = createSoundSettings("Click Sound", SoundEvents.NOTE_BLOCK_PLING.value()) { soundsEnabled.value }

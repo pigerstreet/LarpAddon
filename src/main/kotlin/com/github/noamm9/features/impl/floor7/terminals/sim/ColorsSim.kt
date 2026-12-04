@@ -1,6 +1,7 @@
 package com.github.noamm9.features.impl.floor7.terminals.sim
 
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
+import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import com.github.noamm9.features.impl.floor7.terminals.impl.ColorsTerminal
 import com.github.noamm9.utils.items.ItemUtils.hasGlint
 import net.minecraft.core.component.DataComponents
@@ -12,6 +13,9 @@ import net.minecraft.world.item.ItemStack
 object ColorsSim: SimTerminal(ColorsTerminal) {
     private val itemTypes = listOf("wool", "stained_glass", "dye", "concrete")
 
+    /** Hypixel caps Select All at 6 matching items; these 6 are spread out for maximum travel (grid slots, same layout as EC). */
+    val worstSlots = setOf(10, 43, 16, 37, 19, 34)
+
     private val slotColors = mutableMapOf<Int, DyeColor>()
     private var target = DyeColor.WHITE
 
@@ -20,8 +24,10 @@ object ColorsSim: SimTerminal(ColorsTerminal) {
         target = DyeColor.entries.random()
 
         val first = gridSlots.random()
+        val worst = if (TerminalSolver.simWorstRng.value) worstSlots else null
         for (slot in gridSlots) {
-            if (slot != first && Math.random() <= 0.65) continue
+            if (worst != null) { if (slot !in worst) continue }
+            else if (slot != first && Math.random() <= 0.65) continue
 
             slotColors[slot] = target
             items[slot] = ItemStack(BuiltInRegistries.ITEM.getValue(

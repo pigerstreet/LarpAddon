@@ -1,14 +1,16 @@
 package com.github.noamm9.features.impl.floor7.terminals.sim
 
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
+import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import com.github.noamm9.features.impl.floor7.terminals.impl.RedGreenTerminal
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 
 object RedGreenSim: SimTerminal(RedGreenTerminal) {
     override fun setup(): String {
+        val worst = TerminalSolver.simWorstRng.value
         for (slot in gridSlots) items[slot] = ItemStack(
-            if (Math.random() > 0.65) Items.STAINED_GLASS_PANE.lime()
+            if (! worst && Math.random() > 0.65) Items.STAINED_GLASS_PANE.lime()
             else Items.STAINED_GLASS_PANE.red()
         )
         return "Correct all the panes!"
