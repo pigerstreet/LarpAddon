@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.floor7.terminals.impl
 
+import com.github.noamm9.features.impl.floor7.terminals.TermSpeedAids
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
 import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -31,6 +32,7 @@ object MelodyTerminal: Terminal() {
         buttonRow = (floor(updatedSlot / 9.0) - 1).toInt()
         current = updatedSlot % 9 - 1
         if (newCorrect != null) correct = newCorrect
+        TermSpeedAids.onMelodyPointer(buttonRow ?: 0, current ?: 0) // fork: Research Aids' Melody Countdown Metronome (and the approach bar's direction)
 
         return true
     }
