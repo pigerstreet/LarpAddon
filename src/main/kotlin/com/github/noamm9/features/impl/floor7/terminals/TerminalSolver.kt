@@ -119,6 +119,25 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     val indicatorColor by ColorSetting("Melody: Indicator", Color(255, 116, 0, 130)).showIf { melodyTerm.value }
     val wrongColor by ColorSetting("Melody: Wrong", Color(255, 0, 0, 130)).showIf { melodyTerm.value }
 
+    /// fork: ported from Engineer Client's Research-Backed Speed Aids; see TermSpeedAids. Drawing and sound only, all off, real terminals and the simulator.
+    val researchPathLines by ToggleSetting("Next-Target Path Lines", false).withDescription("Thin lines linking your next clicks (1, 2, 3 in Numbers; the shortest mouse path elsewhere), so you don't pause to hunt for the next square.").section("Research Aids")
+    val pathLineColor by ColorSetting("Path: Next Line Color", Color(255, 255, 255, 230)).showIf { researchPathLines.value }
+    val pathLineColor2 by ColorSetting("Path: Second Line Color", Color(255, 255, 255, 120)).showIf { researchPathLines.value }
+    val pathLineWidth by SliderSetting("Path: Line Thickness", 1.8f, 0.5f, 5f, 0.1f).withDescription("Width of the next line; the second is two thirds of it.").showIf { researchPathLines.value }
+    val researchNextPopOut by ToggleSetting("Highlight Next Target Only", false).withDescription("Keeps the next click bright and dims the later targets (Red-Green, Colors, Start-With, Rubix), so picking one of many equal squares is a reflex, not a choice.")
+    val researchHoverOutline by ToggleSetting("Hover Confirmation Outline", false).withDescription("A crisp border around the clickable slot the cursor is in (Melody: the hovered button).")
+    val hoverOutlineColor by ColorSetting("Hover Outline Color", Color.WHITE).showIf { researchHoverOutline.value }
+    val researchMelodyMetronome by ToggleSetting("Melody Countdown Metronome", false).withDescription("Rising ticks as Melody's pane is 2 and 1 steps from the column, and a pling on it, synced to its step rhythm.")
+    val researchMelodyApproach by ToggleSetting("Melody Button Approach Bar", false).withDescription("A bar filling inside the active Melody button as the pane nears the column, bright on the hit step.")
+    val researchContrastNumbers by ToggleSetting("High-Contrast Numbers Colors", false).withDescription("Draws Numbers' three panes in distinct high-contrast colors (yellow, cyan, soft blue) with dark digits where they read better, instead of the three click colors.")
+    val threeNumberColors by ToggleSetting("Contrast: Own 3 Colors", false).withDescription("Use the three colors below, further apart, instead of the fixed palette.").showIf { researchContrastNumbers.value }
+    val contrast1 by ColorSetting("Contrast 1", Color(0xFF, 0xFF, 0x33), false).withDescription("The next pane.").showIf { researchContrastNumbers.value && threeNumberColors.value }
+    val contrast2 by ColorSetting("Contrast 2", Color(0x00, 0xBB, 0x99), false).withDescription("The one after.").showIf { researchContrastNumbers.value && threeNumberColors.value }
+    val contrast3 by ColorSetting("Contrast 3", Color(0x99, 0x66, 0xFF), false).withDescription("Third.").showIf { researchContrastNumbers.value && threeNumberColors.value }
+    val researchRubixSymbols by ToggleSetting("Rubix Direction Symbols (+/-)", false).withDescription("A + sign and a green left edge on a left-click tile, a red right edge on a right-click (-) tile.")
+    val researchRisingPitch by ToggleSetting("Rising Progress Click Pitch", false).withDescription("Raises a pitch on every click as the terminal nears done, with a chime at one click left (Melody excluded). Plays in addition to the click sound.")
+    val researchBgDim by ToggleSetting("Dim Background Behind Terminal", false).withDescription("Darkens the world behind the open terminal.")
+
     private val p3sim get() = mc.connection?.serverData?.ip?.contains("p3sim", ignoreCase = true) == true
     private var lastDropTime = System.currentTimeMillis()
     /// fork: terminals are pingless, so the gap between held clicks is not your ping: it is Max CPS's, or Held Click Delay when
