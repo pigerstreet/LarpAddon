@@ -582,7 +582,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         osuTrailHasLast = true
     }
 
-    fun drawCenteredText(ctx: GuiGraphicsExtractor, text: String, slotX: Number, slotY: Number) {
+    fun drawCenteredText(ctx: GuiGraphicsExtractor, text: String, slotX: Number, slotY: Number, textColor: Color? = null) { // fork: textColor is Research Aids' dark digits
         val centerX = slotX.toFloat() + 8f
         // fork: osu! prints the number inside the circle in the skin's own digits
         // skins have no minus sprite, so a negative (Rubix) gets a drawn bar in front of the skin's digits instead of the font
@@ -599,7 +599,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             return
         }
         val centerY = slotY.toFloat() + 8f - mc.font.lineHeight / 2
-        ctx.drawCenteredString(text, centerX, centerY, color = overlayTextColor.value)
+        ctx.drawCenteredString(text, centerX, centerY, color = textColor ?: overlayTextColor.value)
     }
 
     fun resetLayout() {

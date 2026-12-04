@@ -1,5 +1,6 @@
 package com.github.noamm9.features.impl.floor7.terminals.impl
 
+import com.github.noamm9.features.impl.floor7.terminals.TermSpeedAids
 import com.github.noamm9.features.impl.floor7.terminals.TerminalClick
 import com.github.noamm9.features.impl.floor7.terminals.TerminalSolver
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -31,7 +32,7 @@ object NumberTerminal: Terminal() {
     override fun renderSlot(ctx: GuiGraphicsExtractor, x: Number, y: Number, index: Int, click: TerminalClick, baseColor: Color) {
         if (index > 2) return
 
-        val color = when (index) {
+        val color = TermSpeedAids.numberColor(index) ?: when (index) { // fork: Research Aids' High-Contrast Numbers Colors
             0 -> TerminalSolver.firstColor.value
             1 -> TerminalSolver.secondColor.value
             else -> TerminalSolver.thirdColor.value
@@ -41,7 +42,7 @@ object NumberTerminal: Terminal() {
 
         if (TerminalSolver.showNumbers.value) {
             val count = slotCounts[click.slotId] ?: 0
-            TerminalSolver.drawCenteredText(ctx, count.toString(), x, y)
+            TerminalSolver.drawCenteredText(ctx, count.toString(), x, y, TermSpeedAids.numberTextColor(index))
         }
     }
 
