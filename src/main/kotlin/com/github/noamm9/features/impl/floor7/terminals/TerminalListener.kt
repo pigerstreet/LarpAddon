@@ -97,7 +97,7 @@ object TerminalListener: ISelfInit {
                 // fork: only a live stand arms the latch; Hypixel opens nothing for any other, so nothing would clear it
                 else if (TerminalESP.isLive(entity)) {
                     interactCooldown = 15
-                    InstantGui.show()
+                    InstantGui.show(entity)
                 }
             }
 
@@ -138,7 +138,10 @@ object TerminalListener: ISelfInit {
             InstantGui.onChat(message)
         }
 
-        EventBus.register<WorldChangeEvent> { reset() }
+        EventBus.register<WorldChangeEvent> {
+            reset()
+            InstantGui.clearDone() /// fork
+        }
     }
 
     fun checkFcDelay() = DungeonListener.currentTime - initialOpenTick < (fcDelay / 50) || System.currentTimeMillis() - initialOpenTime < fcDelay
