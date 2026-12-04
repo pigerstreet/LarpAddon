@@ -1537,3 +1537,15 @@ and the `UNOPENED` tint must be re-applied if upstream rewrites `MapRenderer`; `
 upstream's legit build shows them): hitbox/shape mixins, ZeroPingCamera, DebugHUD, the ClickGUI and other screens, and
 every HUD except the two listed. `LavaToWater` and `RenderOptimizer` also stay visible at the owner's request even
 though upstream gates them.
+
+## Terminals: EC click-model port (update 285)
+
+Ported from engineerClient (`0a2b0a4d`, `7757ca77`, `3ee3bab9`), all in `floor7/terminals/`; every change only blocks, hides or clarifies a click, so both jars carry it.
+
+- **Click model:** `TerminalClicks` counts server ticks (`tick()` is the first statement of `TerminalListener`'s `TickEvent.Server` handler): an unanswered click is re-offered after 40 ticks, and an older click on another slot is "passed" when a later one is answered first (1 tick grace). The `Break Timeout` slider is gone (a saved value is ignored).
+- **Click Limit** (`ClickLimit.kt`, setting `Click Limit`, default off): no terminal click while 5 are waiting or were plinged in the last 10 server ticks. `TerminalClick.send()` and `TerminalSolver.click()` ask `ClickLimit.blocks()`; plings are read at HIGHEST priority on `MainThreadPacketReceivedEvent.Pre`, completion chat lines (`TerminalSection.TaskCompletedRegex`, now internal) take their own pling. `ServerTickFixer.worldHasPings` has a public getter.
+- **Open guard:** `interactCooldown` is only armed for a live stand, cleared by the "already completed" / "not responsive" lines and by `reset()`. `InstantGui` remembers the stand it opened for, marks it done on "already completed", and closes when that stand is removed, renamed or no longer live.
+- **Right-click packet:** `TerminalClick.send()` fills the changed slot and carried stack for a right click on an empty cursor (Rubix negative), without touching client state.
+- **Simulator Worst RNG** (`TerminalSolver.simWorstRng`, default off): worst-case boards in all six sims; sim only.
+
+Notes for when this conflicts: `ClickLimit.kt` and the `*Sim` helpers are new code; the upstream-file edits are the `tick()` call, the `expired()` call, three guarded lines in `TerminalClick.send()`, and the `hit()` branch in `TerminalListener`.
