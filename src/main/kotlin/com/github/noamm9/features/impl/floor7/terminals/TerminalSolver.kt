@@ -70,7 +70,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val osuHitsound by ToggleSetting("Osu! Hitsound", true).withDescription("With Slot Style Osu!, play osu!'s hit sound instead of the Click Sound.").showIf { soundsEnabled.value }
     private val osuHitsoundVolume by SliderSetting("Osu! Hitsound Volume", 0.6f, 0f, 1f, 0.05f).showIf { soundsEnabled.value && osuHitsound.value }
     private val osuHitSoundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(NoammAddons.MOD_ID, "osu_hit"))
-    private val complitionSound = createSoundSettings("Completion Sound", SoundEvents.NOTE_BLOCK_HARP.value(), "Completion ") { soundsEnabled.value } // fork: was "Sound" + a second "Volume"/"Pitch"
+    private val completionSound = createSoundSettings("Completion Sound", SoundEvents.NOTE_BLOCK_HARP.value(), "Completion ") { soundsEnabled.value } // fork: was "Sound" + a second "Volume"/"Pitch"
 
     private val scale by SliderSetting("Custom Menu's Scale", 1f, 0.1f, 2f, 0.01f).section("Settings - UI")
     /// fork: puts the cursor in the middle of the screen whenever a terminal opens.
@@ -609,7 +609,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     }
 
     fun playCompSound() {
-        if (soundsEnabled.value) complitionSound.invoke()
+        if (soundsEnabled.value) completionSound.invoke()
     }
 
     fun Terminal.hoveredClick(): TerminalClick? {
