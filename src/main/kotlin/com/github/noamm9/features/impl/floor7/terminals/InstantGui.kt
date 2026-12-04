@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component
 /// fork: Open GUI Instantly (ported from Engineer Client's Terminals). A blank screen the moment a terminal click goes out, so the
 /// mouse is free before Hypixel's window arrives; the real window replaces it. Closed again if Hypixel refuses or never answers.
 object InstantGui {
-    private val refused = setOf("This Terminal has already been completed!", "This Terminal doesn't seem to be responsive at the moment.")
+    internal val refused = setOf("This Terminal has already been completed!", "This Terminal doesn't seem to be responsive at the moment.")
     private var openedAt = 0L
 
     private class WaitScreen: Screen(Component.literal("")) {

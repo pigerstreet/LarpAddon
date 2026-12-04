@@ -94,9 +94,10 @@ object TerminalListener: ISelfInit {
                 if (entity.displayName.unformattedText != "Inactive Terminal") return
 
                 if (interactCooldown > 0 || lastWindowId != - 1) event.isCanceled = true
-                else {
+                // fork: only a live stand arms the latch; Hypixel opens nothing for any other, so nothing would clear it
+                else if (TerminalESP.isLive(entity)) {
                     interactCooldown = 15
-                    if (TerminalESP.isLive(entity)) InstantGui.show() /// fork
+                    InstantGui.show()
                 }
             }
 
@@ -131,7 +132,11 @@ object TerminalListener: ISelfInit {
             if (handler !is MelodyTerminal) for (slot in clickedSlots) handler.predict(slot)
         }
 
-        EventBus.register<ChatMessageEvent> { InstantGui.onChat(event.component.string) } /// fork
+        EventBus.register<ChatMessageEvent> { /// fork
+            val message = event.component.string
+            if (message in InstantGui.refused) interactCooldown = 0 // Hypixel refused the open: release the latch
+            InstantGui.onChat(message)
+        }
 
         EventBus.register<WorldChangeEvent> { reset() }
     }
@@ -150,6 +155,7 @@ object TerminalListener: ISelfInit {
     }
 
     private fun reset() {
+        interactCooldown = 0 /// fork: a world change must not leave the open latch armed
         inTerm = false
         currentHandler = null
         currentTitle = ""
