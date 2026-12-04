@@ -158,6 +158,7 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
         val actualSlot = buttonRow * 9 + 16
         val screen = simScreen
         if (screen == null && lastClickedSlot == actualSlot) return
+        if (screen == null && ClickLimit.blocks()) return /// fork: Click Limit would drop it; do not mark it clicked
 
         clickSlot(actualSlot)
         lastClickTime = System.currentTimeMillis()
@@ -195,6 +196,8 @@ object AutoTerminal: Feature("Automatically clicks terminals for you.") {
         if (checkFcDelay()) return
         if (offtick.value && simScreen == null && lastClickTick == DungeonListener.currentTime) return
         if (System.currentTimeMillis() - lastClickTime < clickDelay) return
+        // fork: Click Limit would drop this click in send(); predicting it first would lose it for good
+        if (ClickLimit.blocks()) return
 
         lastClickTime = System.currentTimeMillis()
         lastClickTick = DungeonListener.currentTime
