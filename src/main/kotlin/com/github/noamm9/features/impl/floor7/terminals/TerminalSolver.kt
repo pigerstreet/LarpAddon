@@ -341,11 +341,14 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             return@run row * 9 + col
         }
 
+        val primary = TermSpeedAids.primary(handler, hoveredSlot) /// fork: Research Aids, the one slot kept bright
         handler.solution.forEachIndexed { index, click ->
             val slot = click.slotId
             val (slotX, slotY) = slotPos(slot)
 
+            TermSpeedAids.dimming = primary >= 0 && slot != primary
             handler.renderSlot(ctx, slotX, slotY, index, click, solutionColor.value)
+            TermSpeedAids.dimming = false
 
             val item = items[slot]
             if (item != null && "terminal" in NoammAddons.debugFlags) {
@@ -392,7 +395,10 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
         }
     }
 
-    fun drawSlot(ctx: GuiGraphicsExtractor, x: Number, y: Number, color: Color, w: Number = 16, h: Number = 16) {
+    /// fork: Research Aids' Highlight Next Target Only dims through here; the old body is drawSlotRaw
+    fun drawSlot(ctx: GuiGraphicsExtractor, x: Number, y: Number, color: Color, w: Number = 16, h: Number = 16) = drawSlotRaw(ctx, x, y, TermSpeedAids.tint(color), w, h)
+
+    private fun drawSlotRaw(ctx: GuiGraphicsExtractor, x: Number, y: Number, color: Color, w: Number, h: Number) {
         when (slotStyle.value) {
             0 -> ctx.drawRect(x, y, w, h, color)
             1 -> {
