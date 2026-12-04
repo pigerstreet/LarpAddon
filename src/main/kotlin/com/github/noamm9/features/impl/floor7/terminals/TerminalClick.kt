@@ -22,13 +22,28 @@ data class TerminalClick(val slotId: Int, val btn: Int = 0) {
         if (ClickLimit.blocks()) return /// fork: Click Limit (also covers AutoTerminal)
         val stateId = menu.stateId
 
+        // fork: a right click (Rubix negative) carries what vanilla would send: the slot left with the remainder and the
+        // taken half on the cursor. Client state is not touched; EC TerminalHandler.send does the same.
+        val changed = Int2ObjectOpenHashMap<HashedStack>()
+        var carried = HashedStack.create(ItemStack.EMPTY, connection.decoratedHashOpsGenenerator())
+        if (btn == 1 && menu.carried.isEmpty) {
+            val stack = menu.slots.getOrNull(slotId)?.item
+            if (stack != null && ! stack.isEmpty) {
+                val take = (stack.count + 1) / 2
+                val rem = stack.count - take
+                val gen = connection.decoratedHashOpsGenenerator()
+                changed.put(slotId, if (rem <= 0) HashedStack.EMPTY else HashedStack.create(stack.copyWithCount(rem), gen))
+                carried = HashedStack.create(stack.copyWithCount(take), gen)
+            }
+        }
+
         ServerboundContainerClickPacket(
             windowId, stateId,
             Shorts.checkedCast(slotId.toLong()),
             SignedBytes.checkedCast((if (btn == 0) 2 else btn).toLong()),
             if (btn == 0) ContainerInput.CLONE else ContainerInput.PICKUP,
-            Int2ObjectOpenHashMap(),
-            HashedStack.create(ItemStack.EMPTY, connection.decoratedHashOpsGenenerator())
+            changed,
+            carried
         ).send()
         ClickLimit.sent()
 
