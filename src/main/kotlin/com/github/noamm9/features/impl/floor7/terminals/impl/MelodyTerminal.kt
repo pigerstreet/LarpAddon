@@ -89,5 +89,6 @@ object MelodyTerminal: Terminal() {
         current = null
         correct = null
         hoveredButton = null
+        TermSpeedAids.reset() /// fork: Research Aids' Melody pointer state must not carry into the next run
     }
 }

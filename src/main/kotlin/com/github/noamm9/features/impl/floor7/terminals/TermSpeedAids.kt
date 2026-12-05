@@ -231,6 +231,7 @@ object TermSpeedAids {
             if (s.researchHoverOutline.value && btn != null) slotPos(btn * 9 + t.gridSize.first - 1).let { (x, y) -> outline(g, x, y, 16f, 1.5f, s.hoverOutlineColor.value) }
             return
         }
+        if (! s.researchPathLines.value && ! s.researchHoverOutline.value) return // fork: nothing to draw, so no per-frame list at the defaults
         val slots = t.solution.map { it.slotId }
         val numbers = t is NumberTerminal
         if (s.researchPathLines.value) {
