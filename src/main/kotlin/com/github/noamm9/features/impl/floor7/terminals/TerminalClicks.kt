@@ -35,7 +35,7 @@ object TerminalClicks {
         pending.add(Pending(click, now, seq ++))
     }
 
-    /** [slot] changed: the clicks that are settled now (that slot's, and every older one, which must have been dropped). */
+    /** [slot] changed: that slot's clicks are settled; older clicks on other slots are only passed (see [expired]). */
     fun answered(slot: Int): List<TerminalClick> {
         val mine = pending.filter { it.click.slotId == slot }
         if (mine.isEmpty()) return emptyList()

@@ -34,6 +34,8 @@ class TermSpeedAidsTest {
         assertEquals(3, TermSpeedAids.melodyStepsUntilAligned(pointerCol = 4, direction = 1, targetCol = 3)) // 4 -> 5 -> 4 -> 3
         assertEquals(7, TermSpeedAids.melodyStepsUntilAligned(pointerCol = 2, direction = 1, targetCol = 1)) // 2..5, back to 1
         assertEquals(-1, TermSpeedAids.melodyStepsUntilAligned(pointerCol = 0, direction = 1, targetCol = 3))
+        assertEquals(1, TermSpeedAids.melodyStepsUntilAligned(pointerCol = 5, direction = 1, targetCol = 4)) // just arrived at the wall: heads back
+        assertEquals(1, TermSpeedAids.melodyStepsUntilAligned(pointerCol = 1, direction = -1, targetCol = 2))
     }
 
     @Test

@@ -63,7 +63,7 @@ object TermSpeedAids {
     /** Dark digits on a bright high-contrast fill, null (the overlay text colour) otherwise. */
     fun numberTextColor(index: Int): Color? {
         val fill = numberColor(index) ?: return null
-        val dark = if (TerminalSolver.threeNumberColors.value) darkReadsBetter(fill.rgb) else index == 0
+        val dark = darkReadsBetter(fill.rgb) // the same WCAG test for both palettes (the fixed one read white on cyan and blue)
         return if (dark) DARK_TEXT else null
     }
 
@@ -148,6 +148,9 @@ object TermSpeedAids {
         if (pointerCol == targetCol) return 0
         var p = pointerCol
         var d = if (direction >= 0) 1 else -1
+        // a pane that just arrived at a wall is heading back out: the inferred direction still points at the wall
+        if (p == 1 && d < 0) d = 1
+        if (p == 5 && d > 0) d = -1
         var steps = 0
         while (p != targetCol && steps < 16) {
             p += d
