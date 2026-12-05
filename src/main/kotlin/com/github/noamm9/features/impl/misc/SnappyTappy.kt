@@ -1,6 +1,8 @@
 package com.github.noamm9.features.impl.misc
 
 import com.github.noamm9.compat.isKeyDown
+import com.github.noamm9.event.impl.PlayerKeyInputEvent
+import com.github.noamm9.event.priority.EventPriority
 import com.github.noamm9.features.Feature
 import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
@@ -12,9 +14,20 @@ object SnappyTappy: Feature("Prevents standing still when pressing opposing dire
     private val pressTimes = mutableMapOf<KeyMapping, Long>()
     private val physicallyDown = mutableSetOf<KeyMapping>()
 
-    @JvmStatic
-    fun resolveInput(input: Input): Input {
-        if (! enabled || mc.gui.screen() != null) {
+    override fun init() {
+        register<PlayerKeyInputEvent>(priority = EventPriority.HIGH) {
+            event.input = resolveInput(event.input)
+        }
+    }
+
+    override fun onDisable() {
+        super.onDisable()
+        physicallyDown.clear()
+        pressTimes.clear()
+    }
+
+    private fun resolveInput(input: Input): Input {
+        if (mc.gui.screen() != null) {
             physicallyDown.clear()
             pressTimes.clear()
             return input
