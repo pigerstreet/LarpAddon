@@ -34,7 +34,7 @@ public class MixinGameRenderer {
     //#if CHEAT
     @ModifyVariable(method = "renderLevel", at = @At("STORE"), name = "nauseaIntensity")
     public float zeroNauseaIntensity(float nauseaIntensity) {
-        return Camera.INSTANCE.enabled && ! StreamerMode.blocked() && Camera.getDisableNausea().getValue() ? 0F : nauseaIntensity;
+        return Camera.INSTANCE.enabled && ! StreamerMode.worldBlocked() && Camera.getDisableNausea().getValue() ? 0F : nauseaIntensity;
     }
     //#endif
 

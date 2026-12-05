@@ -1578,3 +1578,12 @@ block after `wrongColor` in TerminalSolver; `drawSlot` is now a one-line wrapper
 of `osuClick`; `TermSpeedAids.reset()` in `resetLayout`; `drawCenteredText` gained a trailing `textColor` parameter;
 NumberTerminal's colour/`drawCenteredText` calls, RubixTerminal's text and accent line, and one `onMelodyPointer` line in
 MelodyTerminal.onSlotUpdate. If `drawSlot` or `renderTerminal` is reorganised upstream, re-apply those lines; the helpers need no change.
+
+## Stream Mode: Keep World Features (update 291)
+
+Owner request, 2026-12-05: a toggle inside Stream Mode so it does not touch the features that change the world or the camera, only the visuals.
+`Streamer.keepWorldFeatures` (Misc page, default off). `StreamerMode.worldBlocked()` = `active && !keepWorldFeatures` replaces `blocked()` in the world/camera group only:
+IHateDoors, IHateDiorite, Camera (clip, distance, FOV, no blindness, no nausea: `MixinCamera`, `MixinGameRenderer`, `MixinGui`, `MixinMobEffectFogEnvironment`, `Camera.kt`).
+Everything else keeps `active` / `blocked()` / `cheatVisual`: the cheater map, star-mob and outline ESP (`MixinLevelRenderer`), Mimic ESP, HiddenMobs, DoorESP fairy branches, Box3D Phase and the cheat HUDs.
+Flipping the toggle while streaming rebuilds the glass doors and the diorite pillars (`StreamerMode.worldFeaturesChanged()`, polled in the Streamer tick). Compiled into both jars like the rest of Stream Mode.
+Notes for when this conflicts: one conjunct per call site, plus the new setting in `Streamer.kt` and the helper in `StreamerMode.kt`.

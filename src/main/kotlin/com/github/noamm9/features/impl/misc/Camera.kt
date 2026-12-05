@@ -67,7 +67,7 @@ object Camera: Feature() {
 
     @JvmStatic
     fun belowNameDistanceHook(entity: Entity, distance: Double): Double {
-        if (! enabled || StreamerMode.blocked()) return distance
+        if (! enabled || StreamerMode.worldBlocked()) return distance
         if (! customCameraDistance.value) return distance
         if (entity != player) return distance
         return distance + cameraDistance.value.toDouble()

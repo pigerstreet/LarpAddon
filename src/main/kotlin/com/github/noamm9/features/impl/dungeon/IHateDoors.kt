@@ -76,7 +76,7 @@ object IHateDoors: Feature("Visually replaces dungeon doors with glass.") {
     }
 
     private fun updateRenderStates() {
-        val next = if (enabled && ! StreamerMode.blocked()) buildMap {
+        val next = if (enabled && ! StreamerMode.worldBlocked()) buildMap {
             for (type in DoorType.entries) type.getGlass()?.let { put(type.source, it) }
         }
         else emptyMap()

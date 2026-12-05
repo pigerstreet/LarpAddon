@@ -4,6 +4,7 @@ import com.github.noamm9.NoammAddons
 import com.github.noamm9.NoammAddons.mc
 import com.github.noamm9.features.impl.dungeon.IHateDoors
 import com.github.noamm9.features.impl.floor7.IHateDiorite
+import com.github.noamm9.features.impl.misc.Streamer
 import com.github.noamm9.features.impl.dungeon.map.MapConfig
 import com.github.noamm9.utils.ChatUtils
 import org.joml.Matrix4f
@@ -36,6 +37,19 @@ object StreamerMode {
     /** Java mixins cannot see the Kotlin property without a static accessor; the blocked() check is the one they use. */
     @JvmStatic
     fun blocked(): Boolean = active
+
+    /**
+     * The check the features that change the WORLD or the camera use (IHateDoors, IHateDiorite, Camera clip/distance/FOV/blindness/nausea):
+     * with "Keep World Features" on, Stream Mode leaves them as they are and only the visuals are routed/hidden.
+     */
+    @JvmStatic
+    fun worldBlocked(): Boolean = active && ! Streamer.keepWorldFeatures.value
+
+    /** "Keep World Features" was flipped while streaming: rebuild the glass doors and the diorite pillars for the new state. */
+    fun worldFeaturesChanged() {
+        IHateDoors.onStreamerModeChanged()
+        IHateDiorite.onStreamerModeChanged()
+    }
 
     /** Runs a feature's world draw with capture routing on; with stream mode off it is a straight call. */
     @JvmStatic

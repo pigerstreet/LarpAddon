@@ -99,7 +99,7 @@ public abstract class MixinGui {
     //#if CHEAT
     @Inject(method = "extractConfusionOverlay", at = @At("HEAD"), cancellable = true)
     public void onRenderConfusionOverlay(GuiGraphicsExtractor graphics, float strength, CallbackInfo ci) {
-        if (Camera.INSTANCE.enabled && ! StreamerMode.blocked() && Camera.getDisableNausea().getValue()) ci.cancel();
+        if (Camera.INSTANCE.enabled && ! StreamerMode.worldBlocked() && Camera.getDisableNausea().getValue()) ci.cancel();
     }
     //#endif
 

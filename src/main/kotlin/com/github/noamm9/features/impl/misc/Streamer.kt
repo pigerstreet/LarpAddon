@@ -2,6 +2,7 @@ package com.github.noamm9.features.impl.misc
 
 import com.github.noamm9.config.types.ButtonSetting
 import com.github.noamm9.config.types.KeybindSetting
+import com.github.noamm9.config.types.ToggleSetting
 import com.github.noamm9.event.impl.KeyboardEvent
 import com.github.noamm9.event.impl.ShutdownEvent
 import com.github.noamm9.event.impl.TickEvent
@@ -24,6 +25,9 @@ object Streamer: Feature(
 ) {
     private val streamKey by KeybindSetting("Stream Mode Key", GLFW.GLFW_KEY_F9)
     private val panicKey by KeybindSetting("Panic Key", GLFW.GLFW_KEY_F10)
+    /// fork: Stream Mode normally also switches the world/camera cheats off (IHateDoors, IHateDiorite, Camera). With this on it leaves them alone and only changes the visuals (cheater map, star-mob ESP, Mimic ESP, HUDs...).
+    val keepWorldFeatures by ToggleSetting("Keep World Features", false).withDescription("While Stream Mode is on, keep the features that change the world or camera (IHateDoors, IHateDiorite, Camera clip/FOV/distance, no blindness/nausea) as they are. Only the visual cheats (cheater map, star mob ESP, Mimic ESP, cheat HUDs) are changed.")
+    private var lastKeep = false
     private val toggleButton by ButtonSetting("Toggle Stream Mode") {
         // The mode needs this feature's keys/watchdog/shutdown hook, so it cannot be toggled on while they are gone.
         if (enabled || StreamerMode.active) StreamerMode.toggle()
@@ -46,6 +50,11 @@ object Streamer: Feature(
         // Watchdog: if the overlay thread dies, Stream Mode must not keep hiding visuals with no overlay to show them.
         register<TickEvent.Start> {
             if (StreamerMode.active && ! OverlayWindow.isRunning()) StreamerMode.disable()
+            val keep = keepWorldFeatures.value
+            if (keep != lastKeep) {
+                lastKeep = keep
+                if (StreamerMode.active) StreamerMode.worldFeaturesChanged()
+            }
         }
 
         register<WorldChangeEvent> { StreamerMode.publish(null) }

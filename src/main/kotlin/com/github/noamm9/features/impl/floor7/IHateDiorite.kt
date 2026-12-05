@@ -50,7 +50,7 @@ object IHateDiorite: Feature("Replaces the pillars in P2 with glass") {
         }
 
         register<TickEvent.Start> {
-            if (StreamerMode.blocked()) {
+            if (StreamerMode.worldBlocked()) {
                 restoreOriginals()
                 return@register
             }

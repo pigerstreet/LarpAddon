@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinMobEffectFogEnvironment {
     @Inject(method = "isApplicable", at = @At("HEAD"), cancellable = true)
     public void hookGetStatusEffect(CallbackInfoReturnable<Boolean> cir) {
-        if (Camera.INSTANCE.enabled && ! StreamerMode.blocked() && Camera.getDisableBlindness().getValue()) {
+        if (Camera.INSTANCE.enabled && ! StreamerMode.worldBlocked() && Camera.getDisableBlindness().getValue()) {
             cir.setReturnValue(false);
         }
     }
