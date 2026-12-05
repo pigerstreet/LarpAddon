@@ -86,6 +86,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val slotGap by SliderSetting("Slot Gap", 0f, 0f, 8f, 0.5f, "px")
     private val padding by SliderSetting("Padding", 2f, 0f, 12f, 0.5f, "px")
     private val slotStyle by DropdownSetting("Slot Style", 0, listOf("Rect", "Bordered-Rect", "Button", "Osu!"))
+    val osuStyle get() = slotStyle.value == 3 /// fork: Research Aids' square edge strips are skipped on Osu! circles
     val osuStyle get() = slotStyle.value == 3
 
     /// fork: which osu! skin the Osu! slot style draws; its assets live in textures/gui/osu/<skin>/
@@ -416,7 +417,7 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
                 val fw = w.toFloat()
                 val fh = h.toFloat()
                 // shortcut: only Melody's column is non-square and it is taller than wide; a wide slot would need a horizontal capsule
-                if (fw == fh) ctx.osuHitCircle(osuSkin.value, fx + fw / 2f, fy + fh / 2f, fw / 2f, if (osuTint.value) color.withAlpha(255) else Color.WHITE)
+                if (fw == fh) ctx.osuHitCircle(osuSkin.value, fx + fw / 2f, fy + fh / 2f, fw / 2f, if (osuTint.value) color.withAlpha(255) else if (TermSpeedAids.dimming) Color(115, 115, 115) else Color.WHITE) /// fork: Highlight Next Target Only also dims an untinted skin circle
                 else ctx.drawCapsule(fx, fy, fw, fh, color, Color.WHITE, 1.2f)
             }
         }

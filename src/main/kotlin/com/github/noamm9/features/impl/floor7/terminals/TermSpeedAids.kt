@@ -249,7 +249,7 @@ object TermSpeedAids {
 
     /** Rubix: a green strip on the left of a + tile, a red one on the right of a - tile. */
     fun drawRubixAccent(g: GuiGraphicsExtractor, btn: Int, x: Number, y: Number) {
-        if (!TerminalSolver.researchRubixSymbols.value) return
+        if (!TerminalSolver.researchRubixSymbols.value || TerminalSolver.osuStyle) return // square strips would cut across an Osu! skin's round circle
         if (btn > 0) g.drawRect(x, y, 2f, 16f, Color(0x55, 0xFF, 0x55))
         else g.drawRect(x.toFloat() + 14f, y, 2f, 16f, Color(0xFF, 0x55, 0x55))
     }
