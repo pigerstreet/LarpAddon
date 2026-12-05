@@ -50,6 +50,7 @@ object ActionBarParser: ISelfInit {
     var netherArmorStacks = 0
     var stackSymbol = ""
     var salvation = 0
+    var skillXp: String? = null
     var secrets: Int? = 0
     var maxSecrets: Int? = 0
 
@@ -116,7 +117,9 @@ object ActionBarParser: ISelfInit {
         STACKS_REGEX.find(input)?.let { match ->
             netherArmorStacks = match.groupValues[1].remove(",").toIntOrNull() ?: netherArmorStacks
             stackSymbol = match.groupValues[2]
-        }
+        } ?: ::netherArmorStacks.set(0)
+
+        skillXp = SKILL_XP_REGEX.find(input)?.value?.trim()
 
         SALVATION_REGEX.find(input)?.let { match ->
             salvation = match.groupValues[1].trimEnd('!').toIntOrNull() ?: salvation
