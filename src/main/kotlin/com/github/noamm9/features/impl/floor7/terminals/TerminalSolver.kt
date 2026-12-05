@@ -86,7 +86,6 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     private val slotGap by SliderSetting("Slot Gap", 0f, 0f, 8f, 0.5f, "px")
     private val padding by SliderSetting("Padding", 2f, 0f, 12f, 0.5f, "px")
     private val slotStyle by DropdownSetting("Slot Style", 0, listOf("Rect", "Bordered-Rect", "Button", "Osu!"))
-    val osuStyle get() = slotStyle.value == 3 /// fork: Research Aids' square edge strips are skipped on Osu! circles
     val osuStyle get() = slotStyle.value == 3
 
     /// fork: which osu! skin the Osu! slot style draws; its assets live in textures/gui/osu/<skin>/
