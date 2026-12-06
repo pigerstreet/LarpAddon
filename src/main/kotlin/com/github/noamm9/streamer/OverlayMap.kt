@@ -137,7 +137,7 @@ object OverlayMap {
         val textPx = (8f * MapConfig.textScale.value.toFloat() * scale).coerceIn(5f, 24f)
         for (room in DungeonScanner.uniqueRooms.values) {
             if (room.data.isUnknown()) continue
-            if (MapConfig.hideBloodroomOvelay.value && room.data.type == com.github.noamm9.utils.dungeons.map.core.RoomType.BLOOD) continue
+            if (MapConfig.hideBloodroomOverlay.value && room.data.type == com.github.noamm9.utils.dungeons.map.core.RoomType.BLOOD) continue
             if (room.data.type == com.github.noamm9.utils.dungeons.map.core.RoomType.ENTRANCE) continue
             if (room.data.type == com.github.noamm9.utils.dungeons.map.core.RoomType.FAIRY) continue
 

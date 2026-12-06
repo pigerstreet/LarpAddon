@@ -292,11 +292,23 @@ object IceFillSolver: PuzzleSolver {
                 for (path in paths) {
                     lastOrNull()?.let { from ->
                         val to = path.first()
-                        val step = BlockPos((to.x - from.x).sign, 0, (to.z - from.z).sign)
-                        var pos = from.offset(step)
-                        while (! pos.sameColumn(to)) {
-                            add(pos)
-                            pos = pos.offset(step)
+                        // Diagonal while both axes differ, then straight: the old single-step loop never
+                        // reached a target that differed on both axes and grew the list forever.
+                        val sx = (to.x - from.x).sign
+                        val sz = (to.z - from.z).sign
+                        var x = from.x
+                        var z = from.z
+                        while (x != to.x && z != to.z) {
+                            x += sx; z += sz
+                            add(BlockPos(x, from.y, z))
+                        }
+                        while (x != to.x) {
+                            x += sx
+                            add(BlockPos(x, from.y, z))
+                        }
+                        while (z != to.z) {
+                            z += sz
+                            add(BlockPos(x, from.y, z))
                         }
                     }
                     addAll(path)

@@ -76,6 +76,11 @@ object ActionBarParser: ISelfInit {
             isVitalityShown = false
             secrets = null
             maxSecrets = null
+            // The Armor Stacks and Skill XP elements read these; without the reset they keep a value the
+            // action bar has already dropped (this fast path skips their `?:` resets below).
+            netherArmorStacks = 0
+            stackSymbol = ""
+            skillXp = null
             return
         }
 

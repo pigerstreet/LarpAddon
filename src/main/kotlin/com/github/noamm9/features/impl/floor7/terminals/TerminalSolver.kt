@@ -386,8 +386,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
             posePushed = true
             ctx.pose().scale(uiScale, uiScale)
             ctx.pose().translate(Resolution.width / uiScale / 2f - width / 2f, Resolution.height / uiScale / 2f - height / 2f)
-            if (backgroundColor.value.isVisable()) ctx.drawRect(- pad, - pad, width + pad * 2, height + pad * 2, backgroundColor.value)
-            if (borderColor.value.isVisable()) {
+            if (backgroundColor.value.isVisible()) ctx.drawRect(- pad, - pad, width + pad * 2, height + pad * 2, backgroundColor.value)
+            if (borderColor.value.isVisible()) {
                 if (rainbowBorder.value) ctx.drawRainbowBorder(- pad, - pad, width + pad * 2, height + pad * 2, rainbowBorderSpeed.value, borderColor.value.alpha)
                 else ctx.drawBorder(- pad, - pad, width + pad * 2, height + pad * 2, borderColor.value)
             }

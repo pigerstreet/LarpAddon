@@ -68,6 +68,7 @@ object AutoI4: Feature("Fully Automated I4") {
     @Volatile private var hasRodSwapped = false
     @Volatile private var hasAlerted = false
     @Volatile private var hasLeaped = false
+    @Volatile private var pendingTerm = false
 
     private val activeEmerald = AtomicReference<BlockPos?>(null)
     private val lastAttemptTime = AtomicLong(0L)
@@ -84,7 +85,12 @@ object AutoI4: Feature("Fully Automated I4") {
             if (debuffSetting.value && msg == STORM_DEATH_MESSAGE) debuffTimer.set(0)
             else if (msg == GOLDER_START_MESSAGE) {
                 resetDebuff()
-                if (I4Helper.isOnDev()) holdTerm()
+                // The line lands mid-leap, so the swap is armed here and done on the first tick on the plate.
+                pendingTerm = true
+                if (I4Helper.isOnDev()) {
+                    pendingTerm = false
+                    holdTerm()
+                }
                 ThreadUtils.setTimeout(30_000L) { tickTimer.set(- 1) }
                 tickTimer.set(0)
             }
@@ -140,6 +146,10 @@ object AutoI4: Feature("Fully Automated I4") {
             if (tickTimer.get() == - 1) return@register
             val timer = tickTimer.incrementAndGet()
             if (! I4Helper.isOnDev()) return@register
+            if (pendingTerm) {
+                pendingTerm = false
+                holdTerm()
+            }
 
             when (timer) {
                 203 if leapSetting.value -> {
@@ -421,6 +431,7 @@ object AutoI4: Feature("Fully Automated I4") {
         hasRodSwapped = false
         hasLeaped = false
         hasAlerted = false
+        pendingTerm = false
         melodyLeapTargetName = null
         activeEmerald.set(null)
         lastAttemptTime.set(0)
