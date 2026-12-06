@@ -125,6 +125,8 @@ object TerminalSolver: Feature("Renders solutions for Floor 7 terminals."), ICus
     val pathLineColor2 by ColorSetting("Path: Second Line Color", Color(255, 255, 255, 120)).showIf { researchPathLines.value }
     val pathLineWidth by SliderSetting("Path: Line Thickness", 1.8f, 0.5f, 5f, 0.1f).withDescription("Width of the next line; the second is two thirds of it.").showIf { researchPathLines.value }
     val researchNextPopOut by ToggleSetting("Highlight Next Target Only", false).withDescription("Keeps the next click bright and dims the later targets (Red-Green, Colors, Start-With, Rubix), so picking one of many equal squares is a reflex, not a choice.")
+    /// fork: EC's On Numbers, the same pop-out on Numbers' three panes
+    val popOutNumbers by ToggleSetting("On Numbers", false).withDescription("Also in Numbers: the next number stays bright and the rest dim.").showIf { researchNextPopOut.value }
     val researchHoverOutline by ToggleSetting("Hover Confirmation Outline", false).withDescription("A crisp border around the clickable slot the cursor is in (Melody: the hovered button).")
     val hoverOutlineColor by ColorSetting("Hover Outline Color", Color.WHITE).showIf { researchHoverOutline.value }
     val researchMelodyMetronome by ToggleSetting("Melody Countdown Metronome", false).withDescription("Rising ticks as Melody's pane is 2 and 1 steps from the column, and a pling on it, synced to its step rhythm.")

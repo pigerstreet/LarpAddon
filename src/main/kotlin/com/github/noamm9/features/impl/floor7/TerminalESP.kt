@@ -3,6 +3,7 @@ package com.github.noamm9.features.impl.floor7
 import com.github.noamm9.config.types.*
 import com.github.noamm9.event.impl.*
 import com.github.noamm9.features.Feature
+import com.github.noamm9.features.impl.floor7.terminals.TermRoles
 import com.github.noamm9.ui.utils.Animation
 import com.github.noamm9.utils.ChatUtils.unformattedText
 import com.github.noamm9.utils.ColorUtils.lerpColor
@@ -12,10 +13,13 @@ import com.github.noamm9.utils.location.LocationUtils
 import com.github.noamm9.utils.render.RenderHelper.renderBoundingBox
 import com.github.noamm9.utils.render.world.Render3D.renderBlock
 import com.github.noamm9.utils.render.world.Render3D.renderBoxBounds
+import com.github.noamm9.utils.render.world.Render3D.renderString
+import com.github.noamm9.utils.render.world.Render3D.renderTracer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.*
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.Vec3
 import java.awt.Color
 
 object TerminalESP: Feature(
@@ -30,6 +34,18 @@ object TerminalESP: Feature(
     private val fillColor by ColorSetting("Fill Color", Utils.favoriteColor).hideIf { mode.value == 0 }
     private val outlineColor by ColorSetting("Outline Color", Utils.favoriteColor).hideIf { mode.value == 1 }
     private val lineWidth by SliderSetting("Line Width", 2.5, 1, 10, 0.1).hideIf { mode.value == 1 }
+
+    /// fork: Hitbox Numbers, each terminal's number above its box
+    private val hitboxNumbers by ToggleSetting("Hitbox Numbers", false).withDescription("Each terminal's number above its box: 1 is nearest the section's entrance.")
+    private val hitboxNumberSize by SliderSetting("Hitbox Number Size", 1.5f, 0.5f, 4f, 0.25f).showIf { hitboxNumbers.value }
+
+    /// fork: Terminal Tracer, a line to your class's next terminal in the live section
+    private val tracer by ToggleSetting("Tracer", false).withDescription("A line to your class's next terminal in the section.")
+    private val tracerClass by DropdownSetting("Tracer Class", 0, TermRoles.names).showIf { tracer.value }
+    private val tracerColor by ColorSetting("Tracer Color", Color(0, 255, 255)).showIf { tracer.value }
+
+    /// fork: terminals ever tracked, per section, so a stand that was never seen yet is not mistaken for a done one
+    private val seen = HashMap<Int, MutableSet<Int>>()
 
     /// fork: with Engineer Client, the terminals your class has to do are drawn in Your Color
     private val roleColors by ToggleSetting("Role Colors", true).withDescription("With Engineer Client, the terminals your class has to do (its line of Quality PF's roles) are drawn in Your Color; the others keep the colors above.")
@@ -48,7 +64,10 @@ object TerminalESP: Feature(
     private val terminals = mutableMapOf<ArmorStand, HitboxInfo>()
 
     override fun init() {
-        register<WorldChangeEvent> { terminals.clear() }
+        register<WorldChangeEvent> {
+            terminals.clear()
+            seen.clear()
+        }
 
         register<MainThreadPacketReceivedEvent.Post> {
             if (LocationUtils.dungeonFloorNumber != 7 || LocationUtils.F7Phase != 3) return@register
@@ -100,6 +119,15 @@ object TerminalESP: Feature(
                 val currentOutline = if (progress > 0f) lerpColor(baseOutline, flashColor.value, progress) else baseOutline
                 val currentFill = if (progress > 0f) lerpColor(baseFill, flashColor.value, progress) else baseFill
 
+                // fork: Hitbox Numbers, above the stand's box, in Your Color for your own terminals
+                if (hitboxNumbers.value) event.ctx.renderString(
+                    info.number.toString(),
+                    entity.x, entity.renderBoundingBox.maxY + 0.3, entity.z,
+                    color = if (mine) mineColor.value else if (drawOutline) currentOutline else currentFill,
+                    scale = hitboxNumberSize.value,
+                    phase = phase.value
+                )
+
                 // fork: your own terminals fill the terminal itself, and nothing is drawn on the stand while Engineer
                 // Client's Terminal Hitboxes is on - its box is the one to read, and it was coming out under this one
                 if (mine) event.ctx.renderBlock(
@@ -124,6 +152,23 @@ object TerminalESP: Feature(
                     phase = phase.value,
                     lineWidth = lineWidth.value
                 )
+            }
+
+            // fork: Terminal Tracer, from the camera to your class's next terminal in the live section. The live
+            // section is the one whose stands are still up (not the box you are standing in, which would go blank in
+            // the gaps between sections). "Done" = its stand has left the tracked stands after having been seen; a
+            // terminal never seen yet is not done, and with no stand to point at nothing is drawn.
+            terminals.keys.removeAll { it.isRemoved }
+            val live = terminals.values.minOfOrNull { it.section } ?: section
+            for (info in terminals.values) seen.getOrPut(info.section) { HashSet() } += info.number
+            if (tracer.value) {
+                val role = TermRoles.role(tracerClass.value, live)
+                val next = role?.next { number ->
+                    val tracked = terminals.values.any { it.section == live && it.number == number }
+                    number in seen[live].orEmpty() && ! tracked
+                }
+                val stand = next?.let { number -> terminals.entries.firstOrNull { it.value.section == live && it.value.number == number }?.key }
+                if (stand != null) event.ctx.renderTracer(Vec3(stand.x, stand.y + 0.8, stand.z), tracerColor.value)
             }
         }
     }

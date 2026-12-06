@@ -277,7 +277,8 @@ object Render3D {
         matrixStack.pushPose()
         matrixStack.translate(dx, dy, dz)
         matrixStack.rotateCompat(camera.orientation)
-        matrixStack.scale(toScale, - toScale, toScale)
+        // fork: Z stays 1, so the glyph/shadow depth gap does not grow with the text scale
+        matrixStack.scale(toScale, - toScale, 1f)
 
         // fork: colour codes in 3D text
         for ((i, line) in text.addColor().lineSequence().withIndex()) collector.submitText(
@@ -313,7 +314,8 @@ object Render3D {
         matrixStack.pushPose()
         matrixStack.translate(dx, dy, dz)
         matrixStack.rotateCompat(camera.orientation)
-        matrixStack.scale(toScale, - toScale, toScale)
+        // fork: Z stays 1, so the glyph/shadow depth gap does not grow with the text scale
+        matrixStack.scale(toScale, - toScale, 1f)
 
         val displayMode = if (phase) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
         for ((i, line) in mc.font.split(component, Int.MAX_VALUE).withIndex()) collector.submitText(

@@ -1587,3 +1587,26 @@ IHateDoors, IHateDiorite, Camera (clip, distance, FOV, no blindness, no nausea: 
 Everything else keeps `active` / `blocked()` / `cheatVisual`: the cheater map, star-mob and outline ESP (`MixinLevelRenderer`), Mimic ESP, HiddenMobs, DoorESP fairy branches, Box3D Phase and the cheat HUDs.
 Flipping the toggle while streaming rebuilds the glass doors and the diorite pillars (`StreamerMode.worldFeaturesChanged()`, polled in the Streamer tick). Compiled into both jars like the rest of Stream Mode.
 Notes for when this conflicts: one conjunct per call site, plus the new setting in `Streamer.kt` and the helper in `StreamerMode.kt`.
+
+## Research aids / terminal ports (update 292)
+
+Four draw-only ports from engineerClient's terminals, in both jars: none of them blocks a click, sends a packet or writes a setting.
+
+- **Hitbox Numbers** (`TerminalESP`, default off, plus a size slider): each tracked terminal's number is drawn above its stand's
+  box, `1` nearest the section's entrance, in Your Color for your own terminals and the outline colour otherwise. Drawn before
+  the EC Terminal Hitboxes hand-off, so it shows there too.
+- **Highlight Next Target Only -> On Numbers** (`TerminalSolver`, default off, only while Highlight Next Target Only is on):
+  the same bright-next/dim-rest treatment on Numbers, whose solution is already in click order, so its first pane is the bright
+  one and a hover cannot take it.
+- **Terminal Tracer** (`TerminalESP`, default off): a line from the camera to your class's next terminal in the live section, in
+  a chosen colour, `Auto` reading the tab list. The role table is the new `TermRoles.kt` (PF's roles per section, EC's parser
+  kept as it is); a terminal is done once its stand leaves the tracked stands of that section, and nothing is drawn when the
+  class is unknown or the role has no terminal left.
+- **3D text z-fix** (`Render3D.renderString` / `renderComponent`): the text transform scales X and Y only and leaves Z at 1, so
+  the font's 0.03 glyph-in-front-of-shadow gap is not scaled down under depth precision at small text scales (it used to
+  z-fight). Multi-line Y offsets are unchanged.
+
+Notes for when this conflicts: `TermRoles.kt` is new code. The upstream-file edits are the settings block and the two draw blocks
+in `TerminalESP`, the `popOutNumbers` setting after `researchNextPopOut` and the `primary(...)` body in `TermSpeedAids`, and the
+two `scale` lines in `Render3D`. If upstream reorganises `TerminalESP`'s render handler, keep the number draw before the EC
+hand-off line and the tracer after the loop.

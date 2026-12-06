@@ -122,10 +122,15 @@ object TermSpeedAids {
         return computePath(slots, ordered, anchor, 1).firstOrNull() ?: -1
     }
 
-    /** Pop-out target for a terminal's grid slot index, -1 when the aid is off or the terminal has no free order (Numbers, Melody). */
+    /** Pop-out target for a terminal's grid slot index, -1 when the aid is off, the terminal has no free order (Melody), or it is Numbers and On Numbers is off. */
     fun primary(t: Terminal, hovered: Int?): Int {
-        if (!TerminalSolver.researchNextPopOut.value || t is NumberTerminal || t is MelodyTerminal) return -1
-        return primaryTarget(t.solution.map { it.slotId }, false, hovered ?: -1, lastClicked)
+        if (! TerminalSolver.researchNextPopOut.value || t is MelodyTerminal) return -1
+        val numbers = t is NumberTerminal
+        if (numbers && ! TerminalSolver.popOutNumbers.value) return -1
+        val slots = t.solution.map { it.slotId }
+        // Numbers' solution is already in click order: its first pane is the target and a hover must not take the bright spot
+        return if (numbers) primaryTarget(slots, true, - 1, lastClicked)
+        else primaryTarget(slots, false, hovered ?: - 1, lastClicked)
     }
 
     /** Scales RGB down and reduces alpha a little to dim a future target. */
