@@ -298,6 +298,7 @@ object IceFillSolver: PuzzleSolver {
                         val sz = (to.z - from.z).sign
                         var x = from.x
                         var z = from.z
+                        val first = size
                         while (x != to.x && z != to.z) {
                             x += sx; z += sz
                             add(BlockPos(x, from.y, z))
@@ -310,6 +311,9 @@ object IceFillSolver: PuzzleSolver {
                             z += sz
                             add(BlockPos(x, from.y, z))
                         }
+                        // The bridge must stop one step SHORT of `to`: `addAll(path)` adds `to` itself, and a
+                        // duplicate at its column would read as a zero-length segment to the walker.
+                        if (size > first && last().sameColumn(to)) removeAt(size - 1)
                     }
                     addAll(path)
                 }
